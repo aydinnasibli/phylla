@@ -14,5 +14,5 @@ dependencyResolutionManagement {
     }
 }
 
-rootProject.name = "Folia"
+rootProject.name = "Phylla"
 include(":app", ":core")

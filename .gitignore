@@ -5,8 +5,8 @@ node_modules/
 xcuserdata/
 *.xcuserstate
 ios/build/
-ios/FoliaCore/.build/
-ios/FoliaCore/.swiftpm/
+ios/PhyllaCore/.build/
+ios/PhyllaCore/.swiftpm/
 DerivedData/
 
 # Android

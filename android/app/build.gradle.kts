@@ -9,27 +9,27 @@ plugins {
 val buildNumber = (System.getenv("BUILD_NUMBER") ?: "0").toInt()
 
 android {
-    namespace = "com.aydinnasibli.folia"
+    namespace = "com.aydinnasibli.phylla"
     compileSdk = 37
 
     defaultConfig {
-        applicationId = "com.aydinnasibli.folia"
+        applicationId = "com.aydinnasibli.phylla"
         minSdk = 26
         targetSdk = 36
         versionCode = maxOf(1, buildNumber)
         versionName = if (buildNumber > 0) "1.0.$buildNumber" else "1.0.0"
         buildConfigField("int", "BUILD_NUMBER", buildNumber.toString())
-        buildConfigField("String", "UPDATE_REPO", "\"aydinnasibli/folia\"")
+        buildConfigField("String", "UPDATE_REPO", "\"aydinnasibli/phylla\"")
     }
 
     // The key is in the (public) repo on purpose: Android installs an update
     // only when it is signed with the same key as the installed app.
     signingConfigs {
-        create("foliaRelease") {
+        create("phyllaRelease") {
             storeFile = rootProject.file("../signing/release.keystore")
-            storePassword = "folia-release"
-            keyAlias = "folia"
-            keyPassword = "folia-release"
+            storePassword = "phylla-release"
+            keyAlias = "phylla"
+            keyPassword = "phylla-release"
         }
     }
 
@@ -38,7 +38,7 @@ android {
             isMinifyEnabled = true
             isShrinkResources = true
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
-            signingConfig = signingConfigs.getByName("foliaRelease")
+            signingConfig = signingConfigs.getByName("phyllaRelease")
         }
     }
 
@@ -70,6 +70,9 @@ dependencies {
     implementation(libs.androidx.lifecycle.runtime.compose)
     implementation(libs.androidx.lifecycle.viewmodel.compose)
     implementation(libs.androidx.webkit)
+    implementation(libs.androidx.credentials)
+    implementation(libs.androidx.credentials.play)
+    implementation(libs.googleid)
     implementation(libs.kotlinx.coroutines.android)
     implementation(platform(libs.compose.bom))
     implementation(libs.compose.ui)

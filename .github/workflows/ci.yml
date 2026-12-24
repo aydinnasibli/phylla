@@ -41,13 +41,13 @@ jobs:
         with:
           xcode-version: latest-stable
       - name: Core tests
-        working-directory: ios/FoliaCore
+        working-directory: ios/PhyllaCore
         run: swift test
       - name: Build the app (simulator, unsigned)
         working-directory: ios
         run: |
           set -o pipefail
-          xcodebuild -project Folia.xcodeproj -scheme Folia -configuration Release -sdk iphonesimulator \
+          xcodebuild -project Phylla.xcodeproj -scheme Phylla -configuration Release -sdk iphonesimulator \
             -destination 'generic/platform=iOS Simulator' CODE_SIGNING_ALLOWED=NO build | tail -n 80
 
   reader-page:

@@ -1,0 +1,44 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<meta name="referrer" content="no-referrer">
+<title>An invitation to Phylla</title>
+<style>
+  :root { color-scheme: light dark; --bg: #F6F5F2; --card: #fff; --text: #1C1C1E; --secondary: #66666B; --accent: #2568EA; --on: #fff; }
+  @media (prefers-color-scheme: dark) { :root { --bg: #111113; --card: #1C1C1F; --text: #F2F2F4; --secondary: #9E9EA4; --accent: #5B95FF; --on: #111113; } }
+  * { box-sizing: border-box; }
+  body { margin: 0; min-height: 100svh; display: grid; place-items: center; padding: 24px; background: var(--bg); color: var(--text); font: 17px/1.5 system-ui, sans-serif; }
+  main { width: 100%; max-width: 26rem; }
+  h1 { font-size: clamp(1.6rem, 6vw, 2rem); line-height: 1.2; margin: 0 0 .5rem; }
+  p { margin: 0 0 1.25rem; color: var(--secondary); }
+  a.open { display: block; padding: 14px; border-radius: 12px; background: var(--accent); color: var(--on); font-weight: 600; text-align: center; text-decoration: none; }
+  .code { margin: 1.5rem 0 0; padding: 16px; border-radius: 12px; background: var(--card); text-align: center; }
+  .code b { display: block; font-size: 1.4rem; letter-spacing: .06em; user-select: all; }
+  .code span { color: var(--secondary); font-size: .9rem; }
+</style>
+</head>
+<body>
+<main>
+  <h1>Read together on Phylla</h1>
+  <div id="ok" hidden>
+    <p>A friend invited you. Open Phylla to see each other’s books and read together.</p>
+    <a class="open" id="open">Open in Phylla</a>
+    <div class="code"><span>Or type this in Phylla, under Friends</span><b id="code"></b></div>
+  </div>
+  <p id="bad">This link is missing its invitation code. Ask your friend to send it again.</p>
+</main>
+<script>
+  // The code is after the #, so it never reaches the server this page is on.
+  const code = location.hash.slice(1).toUpperCase().replace(/[^A-Z0-9]/g, '')
+  if (/^[A-HJ-NP-Z2-9]{10}$/.test(code)) {
+    document.getElementById('open').href = 'phylla://invite/' + code
+    document.getElementById('code').textContent = code.slice(0, 5) + '-' + code.slice(5)
+    document.getElementById('ok').hidden = false
+    document.getElementById('bad').hidden = true
+  }
+</script>
+</body>
+</html>

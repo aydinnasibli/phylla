@@ -1,4 +1,4 @@
-# Folia
+# Phylla
 
 An e-reader for iPhone and Android that opens very large EPUB, FB2, MOBI/AZW3
 and TXT files without freezing. Two native apps: **Swift / SwiftUI** on iOS,
@@ -14,17 +14,18 @@ then copy, look it up, translate or share it. The menu's Highlight tool marks
 text like a highlighter: tap or drag over it, and add a note to what you
 marked. Long-press a book in the library for its options.
 
-Searching (in a book, in the library and in Highlights & notes) ignores
+Searching (in a book, in the library and in Notes) ignores
 capitals, accents and the Turkish dotted and dotless i: "istanbul" finds
 "İstanbul" and "kirmizi" finds "Kırmızı". Page numbers are fixed for a given
 look (text size, font, spacing, margins, page or scroll).
 
 A book's language decides how words are hyphenated, which dictionary Look Up
 uses and what translations start from. It comes from the book, or is guessed
-from its text; set it by hand in the book's Details.
+from its text; set it by hand on the book's own page,
+under About this file.
 
 Books open from other apps too ("Open with" on Android, "Open in" / Share on
-iPhone). The library's View menu backs up highlights, notes and reading places
+iPhone). The You tab backs up highlights, notes and reading places
 to a file and restores them on any phone (the same file works on both apps),
 and shows the crash log if the app ever hit an error.
 
@@ -32,9 +33,9 @@ and shows the crash log if the app ever hit an error.
 
 ```
 ios/
-  Folia.xcodeproj        the iPhone/iPad app (scheme "Folia")
-  Folia/                 SwiftUI screens, the WebView host, platform glue
-  FoliaCore/             Swift package: converters, library, reader logic (+ tests)
+  Phylla.xcodeproj        the iPhone/iPad app (scheme "Phylla")
+  Phylla/                 SwiftUI screens, the WebView host, platform glue
+  PhyllaCore/             Swift package: converters, library, reader logic (+ tests)
 android/
   app/                   the Compose app, the WebView host, the updater
   core/                  pure-Kotlin module: converters, library, reader logic (+ tests)
@@ -45,14 +46,14 @@ shared/
 signing/                 the Android release keystore (keep it: see below)
 ```
 
-`ios/FoliaCore` and `android/core` are the same design in two languages and
+`ios/PhyllaCore` and `android/core` are the same design in two languages and
 keep the same file formats: book chunks (engine version 3), library and
 settings JSON, and the backup file.
 
 ## Android app (APK) and updates
 
 Every push to `main` builds a signed APK on GitHub Actions and publishes it as
-a release (`build-<n>`, asset `folia.apk`). Install it once from the latest
+a release (`build-<n>`, asset `phylla.apk`). Install it once from the latest
 release; after that the app shows **Update** whenever a newer build is
 published, downloads it and opens Android's installer.
 
@@ -61,7 +62,7 @@ The update number (`versionCode`) is the workflow's run number
 repository moved, numbering restarts and Android refuses the "older" version,
 so keep the workflow file in place.
 
-The app id is `com.aydinnasibli.folia` and every APK is signed with
+The app id is `com.aydinnasibli.phylla` and every APK is signed with
 `signing/release.keystore` (alias and password in `android/app/build.gradle.kts`).
 Android only installs an update with the same id and the same key: changing
 either makes the next build a separate, empty app.
@@ -83,7 +84,7 @@ Once: install Xcode, sign in under Xcode → Settings → Accounts, connect the
 iPhone, tap **Trust**, and turn on Developer Mode (Settings → Privacy &
 Security).
 
-Then open `ios/Folia.xcodeproj`, pick the iPhone and press ▶ (or use the
+Then open `ios/Phylla.xcodeproj`, pick the iPhone and press ▶ (or use the
 Release configuration for a build that starts faster). The first time, trust
 the developer on the phone: Settings → General → VPN & Device Management.
 
@@ -91,7 +92,7 @@ A free Apple ID's permission runs out every 7 days: build and install again.
 Installing over the app keeps its books, highlights and settings.
 
 ```sh
-cd ios/FoliaCore && swift test   # core unit tests
+cd ios/PhyllaCore && swift test   # core unit tests
 ```
 
 ## The book page

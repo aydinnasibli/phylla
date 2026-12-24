@@ -1,22 +1,22 @@
-// Talking to the reader screen. The native screen calls window.__folia(message)
+// Talking to the reader screen. The native screen calls window.__phylla(message)
 // (evaluateJavaScript / evaluateJavascript); the page answers through the
-// message handler each platform installs: webkit.messageHandlers.folia on iOS,
-// the FoliaHost JavaScript interface on Android.
+// message handler each platform installs: webkit.messageHandlers.phylla on iOS,
+// the PhyllaHost JavaScript interface on Android.
 
 import type { FromPage, ToPage } from './protocol';
 
 type Poster = { postMessage(data: string): void };
-type Host = { webkit?: { messageHandlers?: { folia?: Poster } }; FoliaHost?: Poster; __folia?: (m: ToPage) => void };
+type Host = { webkit?: { messageHandlers?: { phylla?: Poster } }; PhyllaHost?: Poster; __phylla?: (m: ToPage) => void };
 
 export function send(m: FromPage) {
   const host = window as unknown as Host;
   const data = JSON.stringify(m);
-  if (host.webkit?.messageHandlers?.folia) host.webkit.messageHandlers.folia.postMessage(data);
-  else host.FoliaHost?.postMessage(data);
+  if (host.webkit?.messageHandlers?.phylla) host.webkit.messageHandlers.phylla.postMessage(data);
+  else host.PhyllaHost?.postMessage(data);
 }
 
 export function listen(handle: (m: ToPage) => void) {
-  (window as unknown as Host).__folia = (m) => {
+  (window as unknown as Host).__phylla = (m) => {
     try {
       handle(m);
     } catch (e) {

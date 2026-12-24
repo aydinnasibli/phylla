@@ -52,7 +52,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           NOTES: ${{ github.event.head_commit.message }}
         run: |
-          cp android/app/build/outputs/apk/release/app-release.apk folia.apk
+          cp android/app/build/outputs/apk/release/app-release.apk phylla.apk
           TAG="build-$BUILD_NUMBER"
           if gh release view "$TAG" > /dev/null 2>&1; then
             echo "$TAG is already published (a re-run); nothing to do."
@@ -63,9 +63,9 @@ jobs:
           LATEST=--latest
           if [ -n "$NEWEST" ] && [ "$NEWEST" -gt "$BUILD_NUMBER" ]; then LATEST=--latest=false; fi
           # --target: tag the commit that was built, not whatever main is now.
-          gh release create "$TAG" folia.apk \
+          gh release create "$TAG" phylla.apk \
             --target "$GITHUB_SHA" \
-            --title "Folia 1.0.$BUILD_NUMBER" \
+            --title "Phylla 1.0.$BUILD_NUMBER" \
             --notes "${NOTES:-Manual build}" \
             $LATEST
           # Keep the 5 newest builds; older ones are never offered again.

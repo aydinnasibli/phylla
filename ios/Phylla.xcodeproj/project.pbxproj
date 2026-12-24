@@ -1,0 +1,459 @@
+// !$*UTF8*$!
+{
+	archiveVersion = 1;
+	classes = {
+	};
+	objectVersion = 77;
+	objects = {
+
+/* Begin PBXBuildFile section */
+		F0A100000000000000000A01 /* PhyllaCore in Frameworks */ = {isa = PBXBuildFile; productRef = F0A100000000000000000901 /* PhyllaCore */; };
+		F0A100000000000000000B01 /* assets in Resources */ = {isa = PBXBuildFile; fileRef = F0A100000000000000000701 /* assets */; };
+		F0A100000000000000002A01 /* PhyllaCore in Frameworks */ = {isa = PBXBuildFile; productRef = F0A100000000000000002901 /* PhyllaCore */; };
+		F0A100000000000000002B01 /* PhyllaWidget.appex in Embed Foundation Extensions */ = {isa = PBXBuildFile; fileRef = F0A100000000000000002401 /* PhyllaWidget.appex */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
+/* End PBXBuildFile section */
+
+/* Begin PBXContainerItemProxy section */
+		F0A100000000000000002701 /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = F0A100000000000000000101 /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = F0A100000000000000002C01;
+			remoteInfo = PhyllaWidget;
+		};
+/* End PBXContainerItemProxy section */
+
+/* Begin PBXCopyFilesBuildPhase section */
+		F0A100000000000000002801 /* Embed Foundation Extensions */ = {
+			isa = PBXCopyFilesBuildPhase;
+			buildActionMask = 2147483647;
+			dstPath = "";
+			dstSubfolderSpec = 13;
+			files = (
+				F0A100000000000000002B01 /* PhyllaWidget.appex in Embed Foundation Extensions */,
+			);
+			name = "Embed Foundation Extensions";
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXCopyFilesBuildPhase section */
+
+/* Begin PBXFileReference section */
+		F0A100000000000000000401 /* Phylla.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = Phylla.app; sourceTree = BUILT_PRODUCTS_DIR; };
+		F0A100000000000000000601 /* Phylla-Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = "Phylla-Info.plist"; sourceTree = "<group>"; };
+		F0A100000000000000000701 /* assets */ = {isa = PBXFileReference; lastKnownFileType = folder; name = assets; path = ../shared/assets; sourceTree = SOURCE_ROOT; };
+		F0A100000000000000001601 /* PhyllaCore */ = {isa = PBXFileReference; lastKnownFileType = wrapper; path = PhyllaCore; sourceTree = "<group>"; };
+		F0A100000000000000002401 /* PhyllaWidget.appex */ = {isa = PBXFileReference; explicitFileType = "wrapper.app-extension"; includeInIndex = 0; path = PhyllaWidget.appex; sourceTree = BUILT_PRODUCTS_DIR; };
+		F0A100000000000000002601 /* PhyllaWidget-Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = "PhyllaWidget-Info.plist"; sourceTree = "<group>"; };
+		F0A100000000000000002602 /* Phylla.entitlements */ = {isa = PBXFileReference; lastKnownFileType = text.plist.entitlements; path = Phylla.entitlements; sourceTree = "<group>"; };
+		F0A100000000000000002603 /* PhyllaWidget.entitlements */ = {isa = PBXFileReference; lastKnownFileType = text.plist.entitlements; path = PhyllaWidget.entitlements; sourceTree = "<group>"; };
+/* End PBXFileReference section */
+
+/* Begin PBXFileSystemSynchronizedRootGroup section */
+		F0A100000000000000000501 /* Phylla */ = {isa = PBXFileSystemSynchronizedRootGroup; path = Phylla; sourceTree = "<group>"; };
+		F0A100000000000000002501 /* PhyllaWidget */ = {isa = PBXFileSystemSynchronizedRootGroup; path = PhyllaWidget; sourceTree = "<group>"; };
+/* End PBXFileSystemSynchronizedRootGroup section */
+
+/* Begin PBXFrameworksBuildPhase section */
+		F0A100000000000000000E01 /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				F0A100000000000000000A01 /* PhyllaCore in Frameworks */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		F0A100000000000000002E01 /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				F0A100000000000000002A01 /* PhyllaCore in Frameworks */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXFrameworksBuildPhase section */
+
+/* Begin PBXGroup section */
+		F0A100000000000000000201 = {
+			isa = PBXGroup;
+			children = (
+				F0A100000000000000000501 /* Phylla */,
+				F0A100000000000000002501 /* PhyllaWidget */,
+				F0A100000000000000001601 /* PhyllaCore */,
+				F0A100000000000000000701 /* assets */,
+				F0A100000000000000000601 /* Phylla-Info.plist */,
+				F0A100000000000000002601 /* PhyllaWidget-Info.plist */,
+				F0A100000000000000002602 /* Phylla.entitlements */,
+				F0A100000000000000002603 /* PhyllaWidget.entitlements */,
+				F0A100000000000000000301 /* Products */,
+			);
+			sourceTree = "<group>";
+		};
+		F0A100000000000000000301 /* Products */ = {
+			isa = PBXGroup;
+			children = (
+				F0A100000000000000000401 /* Phylla.app */,
+				F0A100000000000000002401 /* PhyllaWidget.appex */,
+			);
+			name = Products;
+			sourceTree = "<group>";
+		};
+/* End PBXGroup section */
+
+/* Begin PBXNativeTarget section */
+		F0A100000000000000000C01 /* Phylla */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = F0A100000000000000001301 /* Build configuration list for PBXNativeTarget "Phylla" */;
+			buildPhases = (
+				F0A100000000000000000D01 /* Sources */,
+				F0A100000000000000000E01 /* Frameworks */,
+				F0A100000000000000000F01 /* Resources */,
+				F0A100000000000000002801 /* Embed Foundation Extensions */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+				F0A100000000000000002702 /* PBXTargetDependency */,
+			);
+			fileSystemSynchronizedGroups = (
+				F0A100000000000000000501 /* Phylla */,
+			);
+			name = Phylla;
+			packageProductDependencies = (
+				F0A100000000000000000901 /* PhyllaCore */,
+			);
+			productName = Phylla;
+			productReference = F0A100000000000000000401 /* Phylla.app */;
+			productType = "com.apple.product-type.application";
+		};
+		F0A100000000000000002C01 /* PhyllaWidget */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = F0A100000000000000002D11 /* Build configuration list for PBXNativeTarget "PhyllaWidget" */;
+			buildPhases = (
+				F0A100000000000000002D01 /* Sources */,
+				F0A100000000000000002E01 /* Frameworks */,
+				F0A100000000000000002F01 /* Resources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+			);
+			fileSystemSynchronizedGroups = (
+				F0A100000000000000002501 /* PhyllaWidget */,
+			);
+			name = PhyllaWidget;
+			packageProductDependencies = (
+				F0A100000000000000002901 /* PhyllaCore */,
+			);
+			productName = PhyllaWidget;
+			productReference = F0A100000000000000002401 /* PhyllaWidget.appex */;
+			productType = "com.apple.product-type.app-extension";
+		};
+/* End PBXNativeTarget section */
+
+/* Begin PBXProject section */
+		F0A100000000000000000101 /* Project object */ = {
+			isa = PBXProject;
+			attributes = {
+				BuildIndependentTargetsInParallel = 1;
+				LastSwiftUpdateCheck = 2700;
+				LastUpgradeCheck = 2700;
+				TargetAttributes = {
+					F0A100000000000000000C01 = {
+						CreatedOnToolsVersion = 27.0;
+					};
+				};
+			};
+			buildConfigurationList = F0A100000000000000001001 /* Build configuration list for PBXProject "Phylla" */;
+			developmentRegion = en;
+			hasScannedForEncodings = 0;
+			knownRegions = (
+				en,
+				Base,
+			);
+			mainGroup = F0A100000000000000000201;
+			minimizedProjectReferenceProxies = 1;
+			packageReferences = (
+				F0A100000000000000000801 /* XCLocalSwiftPackageReference "PhyllaCore" */,
+			);
+			preferredProjectObjectVersion = 77;
+			productRefGroup = F0A100000000000000000301 /* Products */;
+			projectDirPath = "";
+			projectRoot = "";
+			targets = (
+				F0A100000000000000000C01 /* Phylla */,
+				F0A100000000000000002C01 /* PhyllaWidget */,
+			);
+		};
+/* End PBXProject section */
+
+/* Begin PBXResourcesBuildPhase section */
+		F0A100000000000000000F01 /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				F0A100000000000000000B01 /* assets in Resources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		F0A100000000000000002F01 /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXResourcesBuildPhase section */
+
+/* Begin PBXSourcesBuildPhase section */
+		F0A100000000000000000D01 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		F0A100000000000000002D01 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXSourcesBuildPhase section */
+
+/* Begin PBXTargetDependency section */
+		F0A100000000000000002702 /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			target = F0A100000000000000002C01 /* PhyllaWidget */;
+			targetProxy = F0A100000000000000002701 /* PBXContainerItemProxy */;
+		};
+/* End PBXTargetDependency section */
+
+/* Begin XCBuildConfiguration section */
+		F0A100000000000000001101 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ALWAYS_SEARCH_USER_PATHS = NO;
+				ASSETCATALOG_COMPILER_GENERATE_SWIFT_ASSET_SYMBOL_EXTENSIONS = YES;
+				CLANG_ENABLE_MODULES = YES;
+				CLANG_ENABLE_OBJC_ARC = YES;
+				COPY_PHASE_STRIP = NO;
+				DEBUG_INFORMATION_FORMAT = dwarf;
+				ENABLE_STRICT_OBJC_MSGSEND = YES;
+				ENABLE_TESTABILITY = YES;
+				ENABLE_USER_SCRIPT_SANDBOXING = YES;
+				GCC_DYNAMIC_NO_PIC = NO;
+				GCC_OPTIMIZATION_LEVEL = 0;
+				GCC_PREPROCESSOR_DEFINITIONS = (
+					"DEBUG=1",
+					"$(inherited)",
+				);
+				IPHONEOS_DEPLOYMENT_TARGET = 18.0;
+				MTL_ENABLE_DEBUG_INFO = INCLUDE_SOURCE;
+				ONLY_ACTIVE_ARCH = YES;
+				SDKROOT = iphoneos;
+				SWIFT_ACTIVE_COMPILATION_CONDITIONS = "DEBUG $(inherited)";
+				SWIFT_OPTIMIZATION_LEVEL = "-Onone";
+			};
+			name = Debug;
+		};
+		F0A100000000000000001201 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ALWAYS_SEARCH_USER_PATHS = NO;
+				ASSETCATALOG_COMPILER_GENERATE_SWIFT_ASSET_SYMBOL_EXTENSIONS = YES;
+				CLANG_ENABLE_MODULES = YES;
+				CLANG_ENABLE_OBJC_ARC = YES;
+				COPY_PHASE_STRIP = NO;
+				DEBUG_INFORMATION_FORMAT = "dwarf-with-dsym";
+				ENABLE_NS_ASSERTIONS = NO;
+				ENABLE_STRICT_OBJC_MSGSEND = YES;
+				ENABLE_USER_SCRIPT_SANDBOXING = YES;
+				IPHONEOS_DEPLOYMENT_TARGET = 18.0;
+				MTL_ENABLE_DEBUG_INFO = NO;
+				SDKROOT = iphoneos;
+				SWIFT_COMPILATION_MODE = wholemodule;
+				VALIDATE_PRODUCT = YES;
+			};
+			name = Release;
+		};
+		F0A100000000000000001401 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
+				CODE_SIGN_ENTITLEMENTS = Phylla.entitlements;
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				DEVELOPMENT_TEAM = 5VFTX4QM56;
+				ENABLE_PREVIEWS = YES;
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_FILE = "Phylla-Info.plist";
+				INFOPLIST_KEY_CFBundleDisplayName = Phylla;
+				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;
+				INFOPLIST_KEY_UIApplicationSupportsIndirectInputEvents = YES;
+				INFOPLIST_KEY_UISupportedInterfaceOrientations_iPad = "UIInterfaceOrientationPortrait UIInterfaceOrientationPortraitUpsideDown UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight";
+				INFOPLIST_KEY_UISupportedInterfaceOrientations_iPhone = "UIInterfaceOrientationPortrait UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight";
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+				);
+				MARKETING_VERSION = 1.0.0;
+				PRODUCT_BUNDLE_IDENTIFIER = com.aydinnasibli.phylla;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";
+				SUPPORTS_MACCATALYST = NO;
+				SUPPORTS_MAC_DESIGNED_FOR_IPHONE_IPAD = NO;
+				SWIFT_APPROACHABLE_CONCURRENCY = YES;
+				SWIFT_DEFAULT_ACTOR_ISOLATION = MainActor;
+				SWIFT_EMIT_LOC_STRINGS = YES;
+				SWIFT_UPCOMING_FEATURE_MEMBER_IMPORT_VISIBILITY = YES;
+				SWIFT_VERSION = 6.0;
+				TARGETED_DEVICE_FAMILY = "1,2";
+			};
+			name = Debug;
+		};
+		F0A100000000000000001501 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
+				CODE_SIGN_ENTITLEMENTS = Phylla.entitlements;
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				DEVELOPMENT_TEAM = 5VFTX4QM56;
+				ENABLE_PREVIEWS = YES;
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_FILE = "Phylla-Info.plist";
+				INFOPLIST_KEY_CFBundleDisplayName = Phylla;
+				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;
+				INFOPLIST_KEY_UIApplicationSupportsIndirectInputEvents = YES;
+				INFOPLIST_KEY_UISupportedInterfaceOrientations_iPad = "UIInterfaceOrientationPortrait UIInterfaceOrientationPortraitUpsideDown UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight";
+				INFOPLIST_KEY_UISupportedInterfaceOrientations_iPhone = "UIInterfaceOrientationPortrait UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight";
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+				);
+				MARKETING_VERSION = 1.0.0;
+				PRODUCT_BUNDLE_IDENTIFIER = com.aydinnasibli.phylla;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";
+				SUPPORTS_MACCATALYST = NO;
+				SUPPORTS_MAC_DESIGNED_FOR_IPHONE_IPAD = NO;
+				SWIFT_APPROACHABLE_CONCURRENCY = YES;
+				SWIFT_DEFAULT_ACTOR_ISOLATION = MainActor;
+				SWIFT_EMIT_LOC_STRINGS = YES;
+				SWIFT_UPCOMING_FEATURE_MEMBER_IMPORT_VISIBILITY = YES;
+				SWIFT_VERSION = 6.0;
+				TARGETED_DEVICE_FAMILY = "1,2";
+			};
+			name = Release;
+		};
+		F0A100000000000000002D12 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				APPLICATION_EXTENSION_API_ONLY = YES;
+				CODE_SIGN_ENTITLEMENTS = PhyllaWidget.entitlements;
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				DEVELOPMENT_TEAM = 5VFTX4QM56;
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_FILE = "PhyllaWidget-Info.plist";
+				INFOPLIST_KEY_CFBundleDisplayName = Phylla;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@executable_path/../../Frameworks",
+				);
+				MARKETING_VERSION = 1.0.0;
+				PRODUCT_BUNDLE_IDENTIFIER = com.aydinnasibli.phylla.widget;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SKIP_INSTALL = YES;
+				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";
+				SUPPORTS_MACCATALYST = NO;
+				SWIFT_EMIT_LOC_STRINGS = YES;
+				SWIFT_VERSION = 6.0;
+				TARGETED_DEVICE_FAMILY = "1,2";
+			};
+			name = Debug;
+		};
+		F0A100000000000000002D13 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				APPLICATION_EXTENSION_API_ONLY = YES;
+				CODE_SIGN_ENTITLEMENTS = PhyllaWidget.entitlements;
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				DEVELOPMENT_TEAM = 5VFTX4QM56;
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_FILE = "PhyllaWidget-Info.plist";
+				INFOPLIST_KEY_CFBundleDisplayName = Phylla;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@executable_path/../../Frameworks",
+				);
+				MARKETING_VERSION = 1.0.0;
+				PRODUCT_BUNDLE_IDENTIFIER = com.aydinnasibli.phylla.widget;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SKIP_INSTALL = YES;
+				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";
+				SUPPORTS_MACCATALYST = NO;
+				SWIFT_EMIT_LOC_STRINGS = YES;
+				SWIFT_VERSION = 6.0;
+				TARGETED_DEVICE_FAMILY = "1,2";
+			};
+			name = Release;
+		};
+/* End XCBuildConfiguration section */
+
+/* Begin XCConfigurationList section */
+		F0A100000000000000001001 /* Build configuration list for PBXProject "Phylla" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				F0A100000000000000001101 /* Debug */,
+				F0A100000000000000001201 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		F0A100000000000000001301 /* Build configuration list for PBXNativeTarget "Phylla" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				F0A100000000000000001401 /* Debug */,
+				F0A100000000000000001501 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		F0A100000000000000002D11 /* Build configuration list for PBXNativeTarget "PhyllaWidget" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				F0A100000000000000002D12 /* Debug */,
+				F0A100000000000000002D13 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+/* End XCConfigurationList section */
+
+/* Begin XCLocalSwiftPackageReference section */
+		F0A100000000000000000801 /* XCLocalSwiftPackageReference "PhyllaCore" */ = {
+			isa = XCLocalSwiftPackageReference;
+			relativePath = PhyllaCore;
+		};
+/* End XCLocalSwiftPackageReference section */
+
+/* Begin XCSwiftPackageProductDependency section */
+		F0A100000000000000000901 /* PhyllaCore */ = {
+			isa = XCSwiftPackageProductDependency;
+			productName = PhyllaCore;
+		};
+		F0A100000000000000002901 /* PhyllaCore */ = {
+			isa = XCSwiftPackageProductDependency;
+			productName = PhyllaCore;
+		};
+/* End XCSwiftPackageProductDependency section */
+	};
+	rootObject = F0A100000000000000000101 /* Project object */;
+}
