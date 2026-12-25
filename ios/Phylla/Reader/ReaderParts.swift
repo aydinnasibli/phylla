@@ -39,9 +39,6 @@ func nearestWord(_ text: String, _ o: Int) -> Int {
     return o - l <= r - o ? l : r
 }
 
-/// A highlight with a note worth keeping.
-func hasNote(_ h: Highlight) -> Bool { h.note.map { !$0.trimmed.isEmpty } ?? false }
-
 /// A book's text for selections: the text of loaded text blocks, nil for pictures and blocks not in memory.
 func bookTextOf(_ book: BookData) -> TextOf { { b in book.block(b).flatMap { $0.r != nil ? $0.text : nil } } }
 
@@ -255,7 +252,7 @@ struct StrokeMark: Equatable {
     var color: String
 }
 
-/// A question the highlight tool asks before a note would be lost.
+/// A question the highlight tool asks before a note, or friends' comments, would be lost.
 enum Confirm { case deleteNotedHighlight, highlightOverNote }
 
 /// The highlight tool, which works like a marker pen: a tap or a drag highlights the text under the
@@ -293,25 +290,28 @@ enum Confirm { case deleteNotedHighlight, highlightOverNote }
         switch kind {
         case .highlightOverNote:
             Alerts.alert(
-                "Highlight over a note?", "Text here is already highlighted with a note. The new highlight replaces it, and the note is deleted.",
+                "Highlight over what’s written here?", "Text here is already highlighted, with a note or comments on it. The new highlight replaces it, and they’re deleted.",
                 [AlertButton("Cancel", .cancel), AlertButton("Highlight", .destructive, yes)])
         case .deleteNotedHighlight:
-            Alerts.alert("Delete highlight and its note?", nil, [AlertButton("Cancel", .cancel), AlertButton("Delete", .destructive, yes)])
+            Alerts.alert("Delete highlight and what’s written on it?", nil, [AlertButton("Cancel", .cancel), AlertButton("Delete", .destructive, yes)])
         }
     }
+
+    /// Something is written on it: a note, or friends' comments.
+    private func isNoted(_ h: Highlight) -> Bool { hasNote(h) || !Friends.shared.commentsOnMine(h.id).isEmpty }
 
     private func highlightAt(_ p: TextPoint) -> Highlight? { highlights.first { $0.b == p.b && $0.s <= p.o && p.o < $0.e } }
 
     private func wordAt(_ p: TextPoint) -> TextPoint { TextPoint(b: p.b, o: nearestWord(textOf(p.b) ?? "", p.o)) }
 
-    /// Take highlighting off these ranges. A note goes when its whole highlight does: ask first.
+    /// Take highlighting off these ranges. What's written goes when its whole highlight does: ask first.
     private func clearRanges(_ rs: [BlockRange], then: @escaping () -> Void) {
         let id = bookId
         let clearAll = { [store] in
             for r in rs { store.clearHighlightRange(id, r.b, r.s, r.e) }
             then()
         }
-        let loseNote = highlights.contains { h in hasNote(h) && rs.contains { $0.b == h.b && $0.s <= h.s && h.e <= $0.e } }
+        let loseNote = highlights.contains { h in isNoted(h) && rs.contains { $0.b == h.b && $0.s <= h.s && h.e <= $0.e } }
         if loseNote { confirm(.deleteNotedHighlight, clearAll) } else { clearAll() }
     }
 
@@ -333,8 +333,8 @@ enum Confirm { case deleteNotedHighlight, highlightOverNote }
                 ).id
             }
         }
-        // A highlight with a note that the new one takes over whole goes, note and all: ask first, as erasing does.
-        if rs.contains(where: { !store.notedHighlightsTakenOver(bookId, $0.b, $0.s, $0.e).isEmpty }) {
+        // A highlight with something written on it that the new one takes over whole goes, note and all: ask first, as erasing does.
+        if rs.contains(where: { !store.notedHighlightsTakenOver(bookId, $0.b, $0.s, $0.e, isNoted: isNoted).isEmpty }) {
             confirm(.highlightOverNote, add)
         } else {
             add()

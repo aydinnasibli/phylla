@@ -5,12 +5,12 @@ package com.aydinnasibli.phylla.core.reader
 
 import com.aydinnasibli.phylla.core.engine.Position
 import com.aydinnasibli.phylla.core.engine.blockText
-import com.aydinnasibli.phylla.core.engine.hasNonSpace
 import com.aydinnasibli.phylla.core.engine.isJsSpace
 import com.aydinnasibli.phylla.core.engine.jsTrim
 import com.aydinnasibli.phylla.core.engine.normaliseLanguage
 import com.aydinnasibli.phylla.core.library.AnnotationsStore
 import com.aydinnasibli.phylla.core.library.Highlight
+import com.aydinnasibli.phylla.core.library.hasNote
 import com.aydinnasibli.phylla.core.library.HighlightColor
 import com.aydinnasibli.phylla.core.library.ReadMode
 import com.aydinnasibli.phylla.core.library.ReaderSettings
@@ -91,17 +91,20 @@ interface HighlightEdits {
     fun highlights(): List<Highlight>
     fun add(b: Int, s: Int, e: Int, color: HighlightColor, text: String, chapter: String?): Highlight
     fun clearRange(b: Int, s: Int, e: Int)
-    /** Highlights with a note that a new one over [s, e) of block b would take over whole (and so lose the note). */
+    /** Something is written on it: a note, or friends' comments. */
+    fun isNoted(h: Highlight): Boolean = hasNote(h)
+    /** Those a new one over [s, e) of block b would take over whole (and so lose what's written on them). */
     fun notedTakenOver(b: Int, s: Int, e: Int): List<Highlight>
 
     companion object {
-        fun of(store: AnnotationsStore, bookId: String): HighlightEdits = object : HighlightEdits {
+        fun of(store: AnnotationsStore, bookId: String, commented: (Highlight) -> Boolean = { false }): HighlightEdits = object : HighlightEdits {
+            override fun isNoted(h: Highlight) = hasNote(h) || commented(h)
             override fun highlights() = store.get(bookId).highlights
             override fun add(b: Int, s: Int, e: Int, color: HighlightColor, text: String, chapter: String?) = store.addHighlight(bookId, b, s, e, color, text, chapter = chapter)
             override fun clearRange(b: Int, s: Int, e: Int) {
                 store.clearHighlightRange(bookId, b, s, e)
             }
-            override fun notedTakenOver(b: Int, s: Int, e: Int) = store.notedHighlightsTakenOver(bookId, b, s, e)
+            override fun notedTakenOver(b: Int, s: Int, e: Int) = store.notedHighlightsTakenOver(bookId, b, s, e, ::isNoted)
         }
     }
 }
@@ -113,9 +116,6 @@ enum class Confirm {
     /** A new highlight would take over a highlight with a note, and so lose the note. */
     HIGHLIGHT_OVER_NOTE,
 }
-
-/** The highlight has a note worth keeping. */
-fun hasNote(h: Highlight): Boolean = h.note?.let { hasNonSpace(it) } == true
 
 /** A drag in progress, drawn as it goes: the text it covers, and whether it takes highlighting away. */
 data class MarkStroke(val ranges: List<BlockSpan>, val erase: Boolean)
@@ -163,7 +163,7 @@ class HighlightTool(
             for (r in rs) edits.clearRange(r.b, r.s, r.e)
             then()
         }
-        val loseNote = edits.highlights().any { h -> hasNote(h) && rs.any { r -> r.b == h.b && r.s <= h.s && h.e <= r.e } }
+        val loseNote = edits.highlights().any { h -> edits.isNoted(h) && rs.any { r -> r.b == h.b && r.s <= h.s && h.e <= r.e } }
         if (loseNote) confirm(Confirm.DELETE_NOTED_HIGHLIGHT, clearAll) else clearAll()
     }
 

@@ -36,6 +36,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.aydinnasibli.phylla.BuildConfig
 import com.aydinnasibli.phylla.PhyllaApp
 import com.aydinnasibli.phylla.core.library.BookEntry
 import com.aydinnasibli.phylla.core.library.Filter
@@ -192,6 +193,7 @@ private fun Rows(stats: Stats, books: List<BookEntry>, c: AppColors) {
             "Time counts while a book is open in front of you: breaks, other apps and flipping quickly through pages don’t count. Your speed comes from pages read at a normal pace, and makes the “time left” estimates fit you.",
             color = c.secondary, fontSize = 14.sp, lineHeight = 20.sp, modifier = Modifier.padding(top = 18.dp).widthIn(max = measure(14f)),
         )
+        Text("Version ${BuildConfig.VERSION_NAME}", color = c.secondary, fontSize = 13.sp, modifier = Modifier.padding(top = 18.dp))
     }
 }
 

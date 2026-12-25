@@ -166,6 +166,14 @@ private func S(_ w: Double, _ p: Int) -> Sample { Sample(weight: w, pages: p) }
 
     @Test func theSliderShowsThePageYouAreOn() {
         // Page 23 of 5698 at 0.3% (the front pages hold less text than most).
+        let (a, m, z) = (Position(b: 1, o: 5), Position(b: 2, o: 0), Position(b: 2, o: 40))
+        #expect(pageBeside(8, at: m, a, z, 7, 7) == 7)
+        #expect(pageBeside(7, at: z, a, z, 7, 7) == 7)
+        #expect(pageBeside(9, at: z, a, z, 7, 7) == 9)
+        #expect(pageBeside(9, at: a, m, z, 7, 7) == 7)
+        #expect(pageBeside(4, at: a, m, z, 7, 7) == 4)
+        #expect(pageBeside(8, at: m, a, z, 7, 8) == 8)
+        #expect(pageBeside(5, at: z, a, nil, 7, 7) == 7)
         #expect(pageAtFraction(0.003, 0.003, 23, 5698) == 23)
         #expect(pageAtFraction(0.0031, 0.003, 23, 5698) == 24)
         #expect(pageAtFraction(0.0015, 0.003, 23, 5698) == 12)

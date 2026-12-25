@@ -135,6 +135,7 @@ fun App() {
                         Route.Home -> HomeScreen()
                         is Route.Shelf -> ShelfScreen(r.filter)
                         is Route.Book -> BookScreen(r.id)
+                        is Route.Notes -> NotesScreen(r.id, r.filter)
                         Route.Catalog -> CatalogScreen()
                         is Route.Finished -> FinishedScreen(r.id)
                         is Route.Friend -> FriendScreen(r.id)

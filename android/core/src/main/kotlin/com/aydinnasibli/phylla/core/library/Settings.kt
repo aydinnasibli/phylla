@@ -72,13 +72,13 @@ enum class Weight(val code: String) {
     @SerialName("medium") MEDIUM("medium");
 }
 
-/** Highlight colours, as drawn on a light and on a dark page. */
+/** Highlight colours, as drawn on a light and on a dark page, and the lines that go with them. */
 @Serializable
-enum class HighlightColor(val code: String, val light: String, val dark: String) {
-    @SerialName("yellow") YELLOW("yellow", "#FFE58A", "#7A6420"),
-    @SerialName("green") GREEN("green", "#B6EBA8", "#3E6B35"),
-    @SerialName("blue") BLUE("blue", "#B4D8FF", "#2F5480"),
-    @SerialName("pink") PINK("pink", "#FFC2D9", "#7A3550");
+enum class HighlightColor(val code: String, val light: String, val dark: String, val lineLight: String, val lineDark: String) {
+    @SerialName("yellow") YELLOW("yellow", "#FFE58A", "#7A6420", "#B98A00", "#E6C34F"),
+    @SerialName("green") GREEN("green", "#B6EBA8", "#3E6B35", "#3F8F2C", "#86CC74"),
+    @SerialName("blue") BLUE("blue", "#B4D8FF", "#2F5480", "#2E74B8", "#86B7EE"),
+    @SerialName("pink") PINK("pink", "#FFC2D9", "#7A3550", "#C43C74", "#EF93B9");
 
     companion object {
         fun of(code: String): HighlightColor? = entries.firstOrNull { it.code == code }
@@ -87,6 +87,9 @@ enum class HighlightColor(val code: String, val light: String, val dark: String)
 
 /** A highlight colour as drawn on a light or dark page. */
 fun highlightColor(color: HighlightColor, dark: Boolean): String = if (dark) color.dark else color.light
+
+/** The line under a highlight with something written on it. */
+fun highlightLine(color: HighlightColor, dark: Boolean): String = if (dark) color.lineDark else color.lineLight
 
 @Serializable
 data class ReaderSettings(

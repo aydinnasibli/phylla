@@ -95,7 +95,7 @@ private struct SignIn: View {
             Intro(
                 title: "Read with your friends",
                 text: (friends.invite != nil ? "Sign in to accept your invitation. " : "")
-                    + "Pick a book, read it at your own pace, and leave each other notes that open when you get to them. Your books stay on your phone: friends only see what you choose to share.",
+                    + "Pick a book, read it at your own pace, and comment on each other’s highlights once you get to them. Your books stay on your phone: friends only see what you choose to share.",
                 c: c)
             providers
             Field(hint: "Username or email", text: $login, c: c).textContentType(.username).plainTyping().keyboardType(.emailAddress)

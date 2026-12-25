@@ -12,6 +12,8 @@ enum Tab: CaseIterable { case library, friends, notes, you }
 
 enum Route: Hashable {
     case book(String)
+    /// One book's highlights, notes and bookmarks.
+    case notes(String, KeptFilter)
     /// The books on one shelf, as a list.
     case shelf(Filter)
     /// Free books to add.
@@ -95,7 +97,7 @@ struct ReaderRoute: Identifiable, Hashable {
 
     /// Close every screen showing this book (it was removed).
     func dropBook(_ id: String) {
-        path.removeAll { $0 == .book(id) || $0 == .finished(id) }
+        path.removeAll { route in route == .book(id) || route == .finished(id) || KeptFilter.allCases.contains { route == .notes(id, $0) } }
         if reader?.bookId == id { reader = nil }
     }
 
@@ -104,6 +106,7 @@ struct ReaderRoute: Identifiable, Hashable {
         if let r = reader { return "/reader/\(r.bookId)" }
         switch path.last {
         case .book(let id)?: return "/book/\(id)"
+        case .notes(let id, _)?: return "/book/\(id)/notes"
         case .shelf?: return "/shelf"
         case .catalog?: return "/catalog"
         case .finished(let id)?: return "/finished/\(id)"

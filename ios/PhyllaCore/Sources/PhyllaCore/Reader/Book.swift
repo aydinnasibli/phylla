@@ -92,7 +92,7 @@ public final class BookData {
     }
 
     private func first(_ i: Int) -> Int { chunks[i].first ?? 0 }
-    private func charsAt(_ i: Int) -> Int { chunks[i].count > 1 ? chunks[i][1] : 0 }
+    func charsAt(_ i: Int) -> Int { chunks[i].count > 1 ? chunks[i][1] : 0 }
 
     public func chunkStart(_ i: Int) -> Int { i >= 0 && i < chunks.count ? first(i) : totalBlocks }
 
@@ -214,6 +214,16 @@ public final class BookData {
     public func fraction(_ pos: Position) -> Double {
         let total = estimatedChars
         return total > 0 ? min(1, Double(charOffset(pos)) / total) : 0
+    }
+
+    /// `fraction` at once also where the position's chunk isn't loaded: estimated inside it then.
+    public func roughFraction(_ pos: Position) -> Double {
+        let c = chunkOf(pos.b)
+        if cache[c] != nil { return fraction(pos) }
+        let start = chunkStart(c)
+        let inside = Double(pos.b - start) / Double(max(1, chunkEnd(c) - start))
+        let total = estimatedChars
+        return total > 0 && c < chunks.count ? min(1, (Double(charsAt(c)) + inside * Double(chunkChars(c))) / total) : 0
     }
 
     /// Position at a fraction of the book (progress slider, go to page), down to the character.

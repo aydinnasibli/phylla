@@ -11,6 +11,7 @@ import com.aydinnasibli.phylla.core.engine.Manifest
 import com.aydinnasibli.phylla.core.engine.Position
 import com.aydinnasibli.phylla.core.engine.TocEntry
 import com.aydinnasibli.phylla.core.library.Highlight
+import com.aydinnasibli.phylla.core.library.hasNote
 import com.aydinnasibli.phylla.core.library.HighlightColor
 import com.aydinnasibli.phylla.core.library.PageTurn
 import com.aydinnasibli.phylla.core.library.ReadMode
@@ -22,10 +23,12 @@ import com.aydinnasibli.phylla.core.reader.web.ChunkPages
 import com.aydinnasibli.phylla.core.reader.web.DrawnMap
 import com.aydinnasibli.phylla.core.reader.web.DrawnPoint
 import com.aydinnasibli.phylla.core.reader.web.FromPage
+import com.aydinnasibli.phylla.core.reader.web.PageBadge
 import com.aydinnasibli.phylla.core.reader.web.PageCaret
 import com.aydinnasibli.phylla.core.reader.web.PageCounts
 import com.aydinnasibli.phylla.core.reader.web.PageJson
 import com.aydinnasibli.phylla.core.reader.web.PageNumbering
+import com.aydinnasibli.phylla.core.reader.web.PageMark
 import com.aydinnasibli.phylla.core.reader.web.PageSetup
 import com.aydinnasibli.phylla.core.reader.web.Target
 import com.aydinnasibli.phylla.core.reader.web.ToPage
@@ -166,6 +169,10 @@ class PageJsonTest {
         assertTrue(json.startsWith("""{"t":"setup","key":"k#1","target":{"at":{"b":3,"i":7}},"setup":{"mode":"page","frame":{"width":393,"height":711,"left":20,"""), json)
         assertEquals(setup, PageJson.decodeToPage(json))
         assertEquals("""{"t":"auto","speed":19.5}""", PageJson.encode(ToPage.Auto(19.5)))
+        val marks = ToPage.Marks(listOf(PageMark(1, 0, 4, "#FFE58A"), PageMark(1, 0, 4, "#FFE58A", "m:h", "#B98A00", PageBadge("2", "#B98A00", "#FFFFFF"))))
+        assertEquals("""{"t":"marks","marks":[{"b":1,"s":0,"e":4,"color":"#FFE58A"},{"b":1,"s":0,"e":4,"color":"#FFE58A","id":"m:h","line":"#B98A00","badge":{"text":"2","color":"#B98A00","ink":"#FFFFFF"}}]}""", PageJson.encode(marks))
+        assertEquals(marks, PageJson.decodeToPage(PageJson.encode(marks)))
+        assertEquals(FromPage.OpenMark(listOf("m:h", "f:r")), PageJson.decodeFromPage("""{"t":"openMark","ids":["m:h","f:r"]}"""))
         assertEquals("""window.__phylla&&window.__phylla({"t":"turn","dir":-1});true;""", PageJson.script(ToPage.Turn(-1)))
     }
 

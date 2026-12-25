@@ -142,7 +142,10 @@ fun Spine(title: String, width: Dp, height: Dp, color: Int, modifier: Modifier =
     }
 }
 
-private val RibbonShape = GenericShape { size, _ ->
+/** A bookmark's ribbon, on a page and in lists. */
+val RIBBON_RED = Color(0xFFC4371F)
+
+val RibbonShape = GenericShape { size, _ ->
     lineTo(size.width, 0f)
     lineTo(size.width, size.height)
     lineTo(size.width / 2, size.height - size.width * 0.24f)
@@ -159,7 +162,7 @@ fun BoxScope.Ribbon(percent: Double, c: AppColors, first: Boolean) {
             .padding(horizontal = 12.dp)
             .offset(y = 22.dp)
             .size(38.dp, 46.dp)
-            .background(if (first) c.ribbon else Color(0xFFC4371F), RibbonShape)
+            .background(if (first) c.ribbon else RIBBON_RED, RibbonShape)
             .clearAndSetSemantics {},
         contentAlignment = Alignment.Center,
     ) {
@@ -282,12 +285,17 @@ fun Rule(c: AppColors, modifier: Modifier = Modifier) {
 /** A line kept from a book: a white card under a strip in the highlight's colour. */
 @Composable
 fun QuoteCard(color: Color, text: String, note: String?, under: String, c: AppColors, modifier: Modifier = Modifier, lines: Int = Int.MAX_VALUE) {
+    // One's own words first: they're what's looked for.
+    val noted = note != null
     Column(modifier.fillMaxWidth().clip(RoundedCornerShape(4.dp)).background(c.card)) {
         Box(Modifier.fillMaxWidth().height(8.dp).background(color))
         Column(Modifier.padding(start = 18.dp, end = 18.dp, top = 14.dp, bottom = 16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            Text("“$text”", color = c.text, fontFamily = QuoteFont, fontSize = 18.sp, lineHeight = 27.sp, maxLines = lines, overflow = TextOverflow.Ellipsis)
+            if (note != null) Text(note, color = c.text, fontSize = 19.sp, lineHeight = 25.sp, fontWeight = FontWeight.SemiBold)
+            Text(
+                "“$text”", color = if (noted) c.secondary else c.text, fontFamily = QuoteFont, fontSize = if (noted) 15.sp else 18.sp, lineHeight = if (noted) 22.sp else 27.sp,
+                maxLines = if (noted) minOf(lines, 3) else lines, overflow = TextOverflow.Ellipsis,
+            )
             if (under.isNotEmpty()) Text(under, color = c.secondary, fontSize = 15.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
-            if (note != null) Text(note, color = c.text, fontSize = 17.sp, fontWeight = FontWeight.SemiBold)
         }
     }
 }

@@ -7,26 +7,33 @@ import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.displayCutout
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.systemBars
 import androidx.compose.foundation.layout.union
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Slider
 import androidx.compose.material3.SliderDefaults
@@ -43,8 +50,12 @@ import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -52,16 +63,25 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.aydinnasibli.phylla.core.library.Theme
+import com.aydinnasibli.phylla.core.library.highlightLine
+import com.aydinnasibli.phylla.core.reader.SliderStop
 import com.aydinnasibli.phylla.core.reader.jsToFixed
+import com.aydinnasibli.phylla.core.reader.stopAt
+import com.aydinnasibli.phylla.platform.Haptics
 import com.aydinnasibli.phylla.ui.HAIRLINE
 import com.aydinnasibli.phylla.ui.Icon
+import com.aydinnasibli.phylla.ui.RIBBON_RED
 import com.aydinnasibli.phylla.ui.Tap
 import com.aydinnasibli.phylla.ui.hexColor
+import com.aydinnasibli.phylla.ui.highlightComposeColor
 
 /** The tool labels share one row: they grow with the phone's text size only this far. */
 private const val LABEL_SCALE = 1.3f
 /** The least a button is to the finger, both ways. */
 private val TARGET = 44.dp
+private val SNAP = 10.dp
+/** Where the slider's track starts: half its thumb in. */
+private val SLIDER_INSET = 2.dp
 
 /** A text size that grows with the phone's text size only up to `max` times. */
 @Composable
@@ -82,9 +102,12 @@ class ChromeActions(
     val onSearch: () -> Unit,
     val onBookmark: () -> Unit,
     val onContents: () -> Unit,
+    val onNotes: () -> Unit,
     val onDisplay: () -> Unit,
     val onHighlight: () -> Unit,
     val onSeek: (Double) -> Unit,
+    /** The slider was let go at a note or bookmark. */
+    val onStop: (SliderStop) -> Unit,
     val onGoTo: () -> Unit,
     /** Previous / next chapter; null when there is none that way. */
     val onPrevChapter: (() -> Unit)?,
@@ -104,11 +127,19 @@ fun BoxScope.Chrome(
     infoAt: (Double) -> String,
     pageLabel: ((Double) -> String)?,
     bookmarked: Boolean,
+    /** Notes and bookmarks, on the slider. */
+    stops: List<SliderStop>,
+    /** How many highlights, notes and bookmarks there are. */
+    kept: Int,
+    /** Names the bookmark just added; null: none was. */
+    onName: (() -> Unit)?,
     autoLabel: String,
     a: ChromeActions,
 ) {
     var drag by remember { mutableStateOf<Double?>(null) }
+    var stopped by remember { mutableStateOf<SliderStop?>(null) }
     LaunchedEffect(fraction) { drag = null }
+    val view = LocalView.current
     val text = hexColor(theme.text)
     val muted = hexColor(theme.muted)
     val accent = hexColor(theme.accent)
@@ -151,6 +182,15 @@ fun BoxScope.Chrome(
         enter = fadeIn(tween(160)) + slideInVertically(tween(160)) { it / 8 },
         exit = fadeOut(tween(120)) + slideOutVertically(tween(120)) { it / 8 },
     ) {
+        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+        if (onName != null) {
+            Tap(onName, Modifier.padding(bottom = 12.dp).background(text, RoundedCornerShape(50)).heightIn(min = TARGET).padding(horizontal = 18.dp), label = "Bookmarked. Add a name") {
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Icon("bookmark", 16.dp, chrome)
+                    Text("Bookmarked · Add a name", color = chrome, fontSize = 15.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
+                }
+            }
+        }
         Column(
             Modifier
                 .fillMaxWidth()
@@ -173,13 +213,29 @@ fun BoxScope.Chrome(
                 )
                 ChapterButton("play-skip-forward-outline", "Next chapter", text, a.onNextChapter)
             }
-            Slider(
-                value = shown.toFloat(),
-                onValueChange = { drag = it.toDouble() },
-                onValueChangeFinished = { drag?.let(a.onSeek) },
-                modifier = Modifier.fillMaxWidth().height(40.dp),
-                colors = SliderDefaults.colors(thumbColor = accent, activeTrackColor = accent, inactiveTrackColor = border),
-            )
+            BoxWithConstraints(Modifier.fillMaxWidth()) {
+                // A drag stops at a note or bookmark this close to the finger.
+                val within = (SNAP / maxWidth).toDouble()
+                Column {
+                    if (stops.isNotEmpty()) Stops(stops, theme.dark)
+                    Slider(
+                        value = shown.toFloat(),
+                        onValueChange = {
+                            val stop = stopAt(stops, it.toDouble(), within)
+                            if (stop != null && stop != stopped) Haptics.select(view)
+                            stopped = stop
+                            drag = stop?.f ?: it.toDouble()
+                        },
+                        onValueChangeFinished = {
+                            val stop = stopped
+                            stopped = null
+                            if (stop != null) a.onStop(stop) else drag?.let(a.onSeek)
+                        },
+                        modifier = Modifier.fillMaxWidth().height(40.dp),
+                        colors = SliderDefaults.colors(thumbColor = accent, activeTrackColor = accent, inactiveTrackColor = border),
+                    )
+                }
+            }
             FlowRow(
                 Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.spacedBy(12.dp, Alignment.End),
@@ -215,14 +271,15 @@ fun BoxScope.Chrome(
             }
             Row(
                 Modifier.fillMaxWidth().padding(top = 2.dp).edgeLine(border, top = true).padding(top = 10.dp),
-                horizontalArrangement = Arrangement.SpaceAround,
             ) {
                 Tool("list", "Contents", text, labelSize, a.onContents)
                 Tool("search", "Search", text, labelSize, a.onSearch)
+                Tool("document-text-outline", "Notes", text, labelSize, a.onNotes, if (kept > 0) (if (kept > 99) "99+" else "$kept") else null, chrome)
                 Tool(if (bookmarked) "bookmark" else "bookmark-outline", "Bookmark", if (bookmarked) accent else text, labelSize, a.onBookmark)
                 Tool("brush-outline", "Highlight", text, labelSize, a.onHighlight)
                 Tool("text", "Display", text, labelSize, a.onDisplay)
             }
+        }
         }
     }
 }
@@ -235,11 +292,46 @@ private fun ChapterButton(icon: String, label: String, color: Color, onClick: ((
 }
 
 @Composable
-private fun Tool(icon: String, label: String, color: Color, size: androidx.compose.ui.unit.TextUnit, onClick: () -> Unit) {
-    Tap(onClick, Modifier.widthIn(min = 58.dp).padding(vertical = 2.dp), label = label) {
+private fun RowScope.Tool(icon: String, label: String, color: Color, size: androidx.compose.ui.unit.TextUnit, onClick: () -> Unit, badge: String? = null, badgeInk: Color = Color.Unspecified) {
+    Tap(onClick, Modifier.weight(1f).heightIn(min = TARGET).padding(vertical = 2.dp), label = if (badge != null) "$label, $badge" else label) {
         Column(horizontalAlignment = Alignment.CenterHorizontally) {
-            Icon(icon, 24.dp, color)
-            Text(label, color = color, fontSize = size, maxLines = 1, modifier = Modifier.padding(top = 3.dp))
+            Box {
+                Icon(icon, 24.dp, color)
+                if (badge != null) {
+                    Box(Modifier.offset(x = 15.dp, y = (-5).dp).defaultMinSize(16.dp, 16.dp).background(color, CircleShape).padding(horizontal = 4.dp), contentAlignment = Alignment.Center) {
+                        Text(badge, color = badgeInk, fontSize = cappedSp(11f, 1f), lineHeight = cappedSp(16f, 1f), fontWeight = FontWeight.Bold, maxLines = 1, softWrap = false)
+                    }
+                }
+            }
+            Text(label, color = color, fontSize = size, maxLines = 1, softWrap = false, modifier = Modifier.padding(top = 3.dp))
+        }
+    }
+}
+
+/** Over the slider: a dot for each note, in its highlight's colour, and a ribbon for each bookmark. */
+@Composable
+private fun Stops(stops: List<SliderStop>, dark: Boolean) {
+    Canvas(Modifier.fillMaxWidth().padding(top = 2.dp).height(13.dp).clearAndSetSemantics {}) {
+        val inset = SLIDER_INSET.toPx()
+        for (s in stops) {
+            val x = inset + s.f.toFloat() * (size.width - 2 * inset)
+            val color = s.color
+            if (color == null) {
+                val w = 8.dp.toPx()
+                val ribbon = Path().apply {
+                    moveTo(x - w / 2, 0f)
+                    lineTo(x + w / 2, 0f)
+                    lineTo(x + w / 2, size.height)
+                    lineTo(x, size.height * 0.74f)
+                    lineTo(x - w / 2, size.height)
+                    close()
+                }
+                drawPath(ribbon, RIBBON_RED)
+            } else {
+                val at = Offset(x, size.height - 5.dp.toPx())
+                drawCircle(highlightComposeColor(color, dark), 4.5.dp.toPx(), at)
+                drawCircle(hexColor(highlightLine(color, dark)), 3.75.dp.toPx(), at, style = Stroke(1.5.dp.toPx()))
+            }
         }
     }
 }

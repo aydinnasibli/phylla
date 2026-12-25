@@ -3,6 +3,7 @@
 package com.aydinnasibli.phylla.core.reader
 
 import com.aydinnasibli.phylla.core.engine.jsRound
+import com.aydinnasibli.phylla.core.reader.web.PageBadge
 import kotlin.math.abs
 import kotlin.math.sign
 
@@ -12,7 +13,17 @@ import kotlin.math.sign
  * A background mark (highlight, search hit) over a block's text, [s, e) in
  * the block's own text (without the indent prefix). The reader page draws them.
  */
-data class Mark(val s: Int, val e: Int, val color: String)
+data class Mark(
+    val s: Int,
+    val e: Int,
+    val color: String,
+    /** A tap on it is told. */
+    val id: String? = null,
+    /** The line under it, when something is written on it. */
+    val line: String? = null,
+    /** Drawn in the margin beside its end. */
+    val badge: PageBadge? = null,
+)
 
 // ---------- backLayer.ts ----------
 

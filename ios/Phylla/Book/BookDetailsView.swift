@@ -136,6 +136,16 @@ struct BookDetailsView: View {
         .background { VStack(spacing: 0) { c.bg; c.card }.ignoresSafeArea() }
     }
 
+    /// A row that opens them; nil: there are none.
+    @ViewBuilder
+    private func kept(_ icon: String, _ label: String, _ value: String, _ opens: KeptFilter?, _ c: AppColors) -> some View {
+        if let opens {
+            Button { Router.shared.pushOnce(.notes(id, opens)) } label: { RuleRow(icon: icon, label: label, value: value, more: true, c: c) }.buttonStyle(CardPress())
+        } else {
+            RuleRow(icon: icon, label: label, value: value, c: c)
+        }
+    }
+
     @ViewBuilder
     private func sheet(_ book: BookEntry, _ c: AppColors) -> some View {
         let ann = model.annotations(id)
@@ -143,7 +153,7 @@ struct BookDetailsView: View {
         let percent = book.percent ?? 0
         let finished = isFinished(book)
         let leftMin = manifest.flatMap { m in finished ? nil : Double(m.totalChars) * (1 - percent) / model.library.stats.readingSpeed(id).cpm }
-        let notes = ann.highlights.filter(LibraryActions.hasNote).count
+        let notes = ann.highlights.filter(hasNote).count
         let friends = Friends.shared
         let together = friends.on ? friends.readingsOf(id).first : nil
 
@@ -161,8 +171,9 @@ struct BookDetailsView: View {
             .padding(.top, 20).padding(.bottom, 14)
             if let together {
                 let ahead = friends.notesOf(together.id).filter(\.locked).count
+                let news = friends.newIn(together.id).count
                 Button { Router.shared.pushOnce(.together(together.id)) } label: {
-                    RuleRow(icon: "person.2", label: "With \(withWhom(together))", value: ahead > 0 ? "\(plural(ahead, "note", "notes")) ahead" : "", more: true, c: c)
+                    RuleRow(icon: "person.2", label: "With \(withWhom(together))", value: news > 0 ? plural(news, "new comment", "new comments") : ahead > 0 ? "\(plural(ahead, "note", "notes")) ahead" : "", more: true, c: c)
                 }
                 .buttonStyle(CardPress())
                 Rule(c: c)
@@ -180,9 +191,9 @@ struct BookDetailsView: View {
             }
             RuleRow(icon: "clock", label: "Time read", value: timeMs >= 30_000 ? formatMinutes(timeMs / 60_000) : "None yet", c: c)
             Rule(c: c)
-            RuleRow(icon: "pencil", label: "Highlights", value: notes > 0 ? "\(ann.highlights.count), \(plural(notes, "note", "notes"))" : "\(ann.highlights.count)", c: c)
+            kept("pencil", "Highlights", notes > 0 ? "\(ann.highlights.count), \(plural(notes, "note", "notes"))" : "\(ann.highlights.count)", ann.highlights.isEmpty ? nil : .all, c)
             Rule(c: c)
-            RuleRow(icon: "bookmark", label: "Bookmarks", value: "\(ann.bookmarks.count)", c: c)
+            kept("bookmark", "Bookmarks", "\(ann.bookmarks.count)", ann.bookmarks.isEmpty ? nil : .bookmarks, c)
             Rule(c: c)
             RuleRow(icon: "calendar", label: "Last opened", value: date(book.openedAt), c: c)
             Rule(c: c)

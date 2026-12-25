@@ -29,7 +29,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.autofill.ContentType
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
@@ -46,7 +45,6 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.aydinnasibli.phylla.core.engine.Block
 import com.aydinnasibli.phylla.core.library.BookEntry
-import com.aydinnasibli.phylla.core.library.HighlightColor
 import com.aydinnasibli.phylla.core.social.HIGHLIGHT
 import com.aydinnasibli.phylla.core.social.Member
 import com.aydinnasibli.phylla.core.social.NOTE
@@ -71,7 +69,6 @@ import com.aydinnasibli.phylla.ui.ProgressBar
 import com.aydinnasibli.phylla.ui.PromptOptions
 import com.aydinnasibli.phylla.ui.QuoteFont
 import com.aydinnasibli.phylla.ui.fieldStyle
-import com.aydinnasibli.phylla.ui.hexColor
 import com.aydinnasibli.phylla.ui.tap
 import kotlin.math.min
 import kotlin.math.roundToInt
@@ -178,17 +175,6 @@ fun passageWord(notes: List<ReadingNote>): String {
     return if (highlights == 0) "notes" else if (highlights == notes.size) "highlights" else "notes and highlights"
 }
 
-/** A passage highlighted, beside the highlighter's colour. */
-@Composable
-fun HighlightedText(n: ReadingNote, c: AppColors, modifier: Modifier = Modifier) {
-    // Bright on dark too: a thin bar in the page's dark colours is hard to tell apart.
-    val color = hexColor((HighlightColor.of(n.body) ?: HighlightColor.YELLOW).light)
-    Text(
-        n.quote, color = c.text, fontFamily = QuoteFont, fontSize = 16.sp, lineHeight = 23.sp, maxLines = 6, overflow = TextOverflow.Ellipsis,
-        modifier = modifier.drawBehind { drawRect(color, size = Size(4.dp.toPx(), size.height)) }.padding(start = 14.dp),
-    )
-}
-
 /** A switch with what it does under its name. */
 @Composable
 fun SwitchRow(title: String, text: String, on: Boolean, c: AppColors, onChange: (Boolean) -> Unit) {
@@ -209,13 +195,13 @@ fun NoteLine(reading: String, n: ReadingNote, c: AppColors, onOpen: (() -> Unit)
             Row(verticalAlignment = Alignment.CenterVertically) {
                 val waiting = Friends.saved.waiting.any { it.note.id == n.id }
                 Text(
-                    Friends.nameOf(n.by) + (if (n.kind == REACTION) "  ${n.body}" else if (n.kind == HIGHLIGHT) " highlighted" else ""),
+                    Friends.nameOf(n.by) + (if (n.kind == REACTION) "  ${n.body}" else ""),
                     color = c.text, fontSize = 15.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f),
                 )
                 Text(if (waiting) "Not sent yet" else percentText(n.at), color = c.secondary, fontSize = 15.sp)
             }
             if (n.kind == NOTE) Text(n.body, color = c.text, fontSize = 19.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(top = 4.dp))
-            if (n.kind == HIGHLIGHT) HighlightedText(n, c, Modifier.padding(top = 6.dp)) else Text("“${n.quote}”", color = c.secondary, fontFamily = QuoteFont, fontSize = 15.sp, lineHeight = 22.sp, maxLines = 3, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 6.dp))
+            Text("“${n.quote}”", color = c.secondary, fontFamily = QuoteFont, fontSize = 15.sp, lineHeight = 22.sp, maxLines = 3, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 6.dp))
         }
         Box(Modifier.tap({ noteMenu(reading, n) }, label = "More").size(44.dp), contentAlignment = Alignment.Center) { Icon("ellipsis-horizontal", 18.dp, c.secondary) }
     }
@@ -226,15 +212,15 @@ fun noteMenu(reading: String, n: ReadingNote) {
     if (n.by == Friends.meId) {
         Dialogs.showActions(null, listOf(Action("Delete $what", "trash-outline", destructive = true) { Friends.deleteNote(reading, n.id) }))
     } else {
-        Dialogs.showActions(
-            null,
-            listOf(
-                Action("Report this $what", "alert-circle-outline") { report(n.by, Friends.nameOf(n.by), if (n.kind == HIGHLIGHT) null else n.id) },
-                Action("Block ${Friends.nameOf(n.by)}", "eye-off-outline", destructive = true) { confirmBlock(n.by, Friends.nameOf(n.by)) },
-            ),
-        )
+        Dialogs.showActions(null, reportActions(n.by, what, if (n.kind == HIGHLIGHT) null else n.id))
     }
 }
+
+/** `id`: what's reported, if the server can look it up. */
+fun reportActions(by: String, what: String, id: String?): List<Action> = listOf(
+    Action("Report this $what", "alert-circle-outline") { report(by, Friends.nameOf(by), id) },
+    Action("Block ${Friends.nameOf(by)}", "eye-off-outline", destructive = true) { confirmBlock(by, Friends.nameOf(by)) },
+)
 
 fun personMenu(id: String, name: String, then: () -> Unit = {}) {
     val friend = Friends.home?.friends?.any { it.id == id } == true

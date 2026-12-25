@@ -43,9 +43,11 @@ import com.aydinnasibli.phylla.core.engine.Position
 import com.aydinnasibli.phylla.core.engine.blockText
 import com.aydinnasibli.phylla.core.engine.jsTrim
 import com.aydinnasibli.phylla.core.library.BookStatus
+import com.aydinnasibli.phylla.core.library.Bookmark
 import com.aydinnasibli.phylla.core.library.ReadMode
 import com.aydinnasibli.phylla.core.library.ReaderSettings
-import com.aydinnasibli.phylla.core.library.highlightColor
+import com.aydinnasibli.phylla.core.library.hasNote
+import com.aydinnasibli.phylla.core.library.keptIn
 import com.aydinnasibli.phylla.core.library.readerTheme
 import com.aydinnasibli.phylla.core.library.snippetAt
 import com.aydinnasibli.phylla.core.reader.AutoReader
@@ -57,53 +59,69 @@ import com.aydinnasibli.phylla.core.reader.autoWpm
 import com.aydinnasibli.phylla.core.reader.backLayer
 import com.aydinnasibli.phylla.core.reader.bookContinues
 import com.aydinnasibli.phylla.core.reader.bookTextOf
-import com.aydinnasibli.phylla.core.reader.hasNote
+import com.aydinnasibli.phylla.core.reader.jsToFixed
 import com.aydinnasibli.phylla.core.reader.ownLanguage
 import com.aydinnasibli.phylla.core.reader.pageSizesFile
 import com.aydinnasibli.phylla.core.reader.readerInfo
 import com.aydinnasibli.phylla.core.reader.selectionTexts
+import com.aydinnasibli.phylla.core.reader.sliderStops
 import com.aydinnasibli.phylla.core.reader.stepWpm
 import com.aydinnasibli.phylla.core.reader.web.FOOTER
 import com.aydinnasibli.phylla.core.reader.web.PageCaret
 import com.aydinnasibli.phylla.core.reader.web.PageInfo
 import com.aydinnasibli.phylla.core.reader.web.PageSelection
 import com.aydinnasibli.phylla.core.reader.web.toolBar
-import com.aydinnasibli.phylla.core.social.Passage
-import com.aydinnasibli.phylla.core.social.passageOf
+import com.aydinnasibli.phylla.core.social.HIGHLIGHT
+import com.aydinnasibli.phylla.core.social.commentNews
 import com.aydinnasibli.phylla.friends.Friends
-import com.aydinnasibli.phylla.friends.PassageSheet
+import com.aydinnasibli.phylla.friends.Marked
 import com.aydinnasibli.phylla.friends.TellProgress
+import com.aydinnasibli.phylla.friends.Thread
+import com.aydinnasibli.phylla.friends.ThreadSheet
 import com.aydinnasibli.phylla.friends.TogetherSheet
 import com.aydinnasibli.phylla.friends.chipLabel
+import com.aydinnasibli.phylla.friends.colorsOf
 import com.aydinnasibli.phylla.friends.marksOf
 import com.aydinnasibli.phylla.friends.notesHere
+import com.aydinnasibli.phylla.friends.ownMark
 import com.aydinnasibli.phylla.friends.rememberPlacedNotes
+import com.aydinnasibli.phylla.friends.toReading
 import com.aydinnasibli.phylla.nav.Nav
 import com.aydinnasibli.phylla.nav.Route
+import com.aydinnasibli.phylla.notes.askName
+import com.aydinnasibli.phylla.notes.askNote
 import com.aydinnasibli.phylla.platform.Clipboard
 import com.aydinnasibli.phylla.platform.Haptics
 import com.aydinnasibli.phylla.reader.sheets.DisplayPanel
 import com.aydinnasibli.phylla.reader.sheets.GoToPage
 import com.aydinnasibli.phylla.reader.sheets.GoToSheet
+import com.aydinnasibli.phylla.reader.sheets.HighlightCard
 import com.aydinnasibli.phylla.reader.sheets.LivePreview
 import com.aydinnasibli.phylla.reader.sheets.LookupSheet
 import com.aydinnasibli.phylla.reader.sheets.NavigatorSheet
 import com.aydinnasibli.phylla.reader.sheets.NoteSheet
+import com.aydinnasibli.phylla.reader.sheets.NotesSheet
 import com.aydinnasibli.phylla.reader.sheets.SearchSheet
+import com.aydinnasibli.phylla.reader.sheets.rememberFractions
+import com.aydinnasibli.phylla.ui.Action
 import com.aydinnasibli.phylla.ui.Dialogs
 import com.aydinnasibli.phylla.ui.ErrorAction
 import com.aydinnasibli.phylla.ui.ErrorScreen
-import com.aydinnasibli.phylla.ui.PromptOptions
 import com.aydinnasibli.phylla.ui.Tap
+import com.aydinnasibli.phylla.ui.appColors
 import com.aydinnasibli.phylla.ui.hexColor
 import com.aydinnasibli.phylla.ui.rememberStore
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.launch
-import kotlinx.coroutines.withContext
 import java.security.MessageDigest
 import kotlin.math.roundToInt
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
-private enum class SheetKind { NAV, SEARCH, DISPLAY, GOTO }
+private enum class SheetKind { NAV, SEARCH, NOTES, DISPLAY, GOTO }
+
+/** How long the offer to name a new bookmark stays. */
+private const val NAME_MS = 6000L
 
 private fun before(a: Position, b: Position) = a.b < b.b || (a.b == b.b && a.o <= b.o)
 
@@ -192,8 +210,11 @@ private fun Reader(session: ReaderSession, settings: ReaderSettings) {
     var together by remember { mutableStateOf(false) }
     // The notes of the page only, or all of them.
     var pageNotes by remember { mutableStateOf<Set<String>?>(null) }
-    var passage by remember { mutableStateOf<Passage?>(null) }
-    var passageQuote by remember { mutableStateOf("") }
+    // The highlight open: what's said on it, or (not shared) its card.
+    var thread by remember { mutableStateOf<Thread?>(null) }
+    var card by remember { mutableStateOf<String?>(null) }
+    // The bookmark just added, to give a name to.
+    var added by remember { mutableStateOf<Bookmark?>(null) }
     var seenNotes by remember { mutableStateOf(emptySet<String>()) }
     val placed = rememberPlacedNotes(id, book, place, session.bookDir, readings)
     TellProgress(id, book, place, readings)
@@ -201,6 +222,8 @@ private fun Reader(session: ReaderSession, settings: ReaderSettings) {
     session.onJump = {
         sheet = null
         together = false
+        thread = null
+        card = null
         chrome = false
     }
     session.feedback = { Haptics.light(view) }
@@ -224,9 +247,10 @@ private fun Reader(session: ReaderSession, settings: ReaderSettings) {
     listener.lang = lang
     listener.pageMode = settings.mode == ReadMode.PAGE
     val said = listener.current
-    val marks = remember(ann, searchMark, said, placed, theme.dark, theme.accent) {
+    val comments = remember(Friends.saved, Friends.meId) { Friends.commentsOnMine() }
+    val marks = remember(ann, searchMark, said, placed, comments, Friends.saved, theme) {
         val m = HashMap(marksOf(placed, theme))
-        for ((b, list) in lib.annotations.highlightsByBlock(id)) m[b] = (m[b] ?: emptyList()) + list.map { Mark(it.s, it.e, highlightColor(it.color, theme.dark)) }
+        for ((b, list) in lib.annotations.highlightsByBlock(id)) m[b] = (m[b] ?: emptyList()) + list.map { ownMark(it, theme, comments[it.id] ?: emptyList()) }
         if (said != null) m[said.b] = (m[said.b] ?: emptyList()) + Mark(said.s, said.e, theme.accent + "33")
         if (searchMark != null) m[searchMark.b] = (m[searchMark.b] ?: emptyList()) + Mark(searchMark.s, searchMark.e, theme.accent + "55")
         m as Map<Int, List<Mark>>
@@ -252,7 +276,7 @@ private fun Reader(session: ReaderSession, settings: ReaderSettings) {
     val pos = place.pos
     LaunchedEffect(pos) { listener.pageMoved() }
     val end = place.end
-    val covered = chrome || sheet != null || together || passage != null || note != null || sel != null || highlighting
+    val covered = chrome || sheet != null || together || thread != null || card != null || note != null || sel != null || highlighting
 
     // Turning past the last page: the book is read; say so (instead of nothing happening).
     val pastEnd = {
@@ -298,8 +322,13 @@ private fun Reader(session: ReaderSession, settings: ReaderSettings) {
         } else {
             val blk = book.block(pos.b)
             // The label the library also makes for a bookmark moved to a book converted again.
-            lib.annotations.addBookmark(id, pos.b, pos.o, snippetAt(blk?.let(::blockText) ?: "", pos.o), book.chapterAt(pos.b)?.t)
+            added = lib.annotations.addBookmark(id, pos.b, pos.o, snippetAt(blk?.let(::blockText) ?: "", pos.o), book.chapterAt(pos.b)?.t)
         }
+    }
+
+    LaunchedEffect(added, chrome) {
+        if (added != null && chrome) delay(NAME_MS)
+        added = null
     }
 
     // The menu shows unless the display panel has taken its place; the system bars show with it.
@@ -331,6 +360,33 @@ private fun Reader(session: ReaderSession, settings: ReaderSettings) {
         }
         owner.lifecycle.addObserver(obs)
         onDispose { owner.lifecycle.removeObserver(obs) }
+    }
+
+    val openThread = { t: Thread ->
+        // Opened from its comments' chip, the highlight itself isn't news any more either.
+        placed.firstOrNull { it.reading == t.reading && it.note.by == t.owner && it.note.ref == t.ref }?.let { seenNotes = seenNotes + it.note.id }
+        together = false
+        thread = t
+    }
+    val openMark = { m: Marked ->
+        when (m) {
+            is Marked.Mine -> ann.highlights.firstOrNull { it.id == m.id }?.let { h ->
+                val shared = Friends.sharedIn(id, h)
+                val me = Friends.meId
+                if (shared.isEmpty() || me == null) card = h.id else toReading(shared) { openThread(Thread(it, me, h.id)) }
+            }
+            is Marked.Theirs -> placed.firstOrNull { it.reading == m.reading && it.note.id == m.note }?.note?.let { n ->
+                val ref = n.ref
+                seenNotes = seenNotes + n.id
+                if (n.kind == HIGHLIGHT && ref != null) {
+                    openThread(Thread(m.reading, n.by, ref))
+                } else {
+                    pageNotes = setOf(n.id)
+                    together = true
+                }
+            }
+        }
+        Unit
     }
 
     val bg = hexColor(theme.bg)
@@ -388,7 +444,7 @@ private fun Reader(session: ReaderSession, settings: ReaderSettings) {
 
     BoxWithConstraints(Modifier.fillMaxSize().background(bg)) {
         val now = liveArea(maxWidth, maxHeight)
-        val (area, settled, steady) = rememberReadingArea(menu, now)
+        val (area, settled, steady) = rememberReadingArea(menu || covered, now)
         val autoInputs = AutoReader.Inputs(book, settings, lib.stats.charsPerMinute(id), pos, end, covered, area.width.toDouble())
         SideEffect { auto.update(autoInputs) }
 
@@ -400,6 +456,19 @@ private fun Reader(session: ReaderSession, settings: ReaderSettings) {
             },
             onTap = toggleChrome,
             onLink = onLink,
+            onOpenMark = { ids ->
+                chrome = false
+                val marked = ids.mapNotNull(Marked::of)
+                if (marked.size < 2) {
+                    marked.firstOrNull()?.let(openMark)
+                } else {
+                    // One over another: which of them.
+                    Dialogs.showActions("Which one?", marked.map { m ->
+                        val whose = if (m is Marked.Theirs) placed.firstOrNull { it.note.id == m.note }?.note else null
+                        Action(if (whose == null) "Your highlight" else if (whose.by == Friends.meId) "Your note" else "${Friends.nameOf(whose.by)}’s ${whose.kind}", "brush-outline") { openMark(m) }
+                    })
+                }
+            },
             onLayoutReady = { session.draft.onLayoutReady() },
             onEnd = pastEnd,
             onAutoInterrupt = { auto.pause() },
@@ -449,17 +518,41 @@ private fun Reader(session: ReaderSession, settings: ReaderSettings) {
                 }, { place.setBack(null) })
             } else {
                 val here = notesHere(placed, pos, end).filter { it.note.id !in seenNotes }
-                if (here.isNotEmpty() && !chrome && !highlighting && sel == null && sheet == null && !together && running == null && !listening) {
+                val news = readings.flatMap { r -> Friends.newIn(r.id).map { r.id to it } }
+                val free = !chrome && !highlighting && sel == null && sheet == null && !together && thread == null && card == null && running == null && !listening
+                if (news.isNotEmpty() && free) {
+                    val seen = { for ((r, list) in news.groupBy({ it.first }, { it.second })) Friends.seen(r, list) }
+                    BackChip(commentNews(news.map { it.second }, Friends.meId, Friends::nameOf), bars, {
+                        val on = news.map { (r, n) -> Thread(r, n.owner, n.ref) }.distinct()
+                        if (on.size == 1) {
+                            openThread(on[0])
+                        } else {
+                            pageNotes = null
+                            together = true
+                        }
+                        seen()
+                    }, seen, icon = "chatbubble-ellipses-outline", solid = true)
+                } else if (here.isNotEmpty() && free) {
                     val ids = here.map { it.note.id }.toSet()
                     BackChip(chipLabel(here), bars, {
-                        pageNotes = ids
-                        together = true
+                        val one = here.singleOrNull()
+                        if (one != null) {
+                            openMark(Marked.Theirs(one.reading, one.note.id))
+                        } else {
+                            pageNotes = ids
+                            together = true
+                        }
                         seenNotes = seenNotes + ids
                     }, { seenNotes = seenNotes + ids }, icon = "chatbubble-ellipses-outline", solid = true)
                 }
             }
         }
         session.draft.draft?.let { LivePreview(book, lang, area, it, theme, pos) }
+        val kept = remember(ann) { keptIn(ann) }
+        val fractions = rememberFractions(book, kept, version, chrome || together)
+        val stops = remember(kept, fractions) { sliderStops(kept, fractions) }
+        val colors = colorsOf(bars, appColors())
+        val placeAt = { at: Position, f: Double -> info.pageOf?.let { "page ${it(at, f, end)}" } ?: "${jsToFixed(f * 100, 1)}%" }
         Chrome(
             visible = menu,
             theme = bars,
@@ -471,6 +564,14 @@ private fun Reader(session: ReaderSession, settings: ReaderSettings) {
             infoAt = info.dragInfo,
             pageLabel = info.pageLabel,
             bookmarked = pageBookmarks.isNotEmpty(),
+            stops = stops,
+            kept = kept.size,
+            onName = added?.let { bm ->
+                {
+                    added = null
+                    askName(id, bm)
+                }
+            },
             autoLabel = if (settings.mode == ReadMode.PAGE) "Auto page turn" else "Auto-scroll",
             a = ChromeActions(
                 onBack = { Nav.back() },
@@ -492,6 +593,7 @@ private fun Reader(session: ReaderSession, settings: ReaderSettings) {
                 onSearch = { sheet = SheetKind.SEARCH },
                 onBookmark = toggleBookmark,
                 onContents = { sheet = SheetKind.NAV },
+                onNotes = { sheet = SheetKind.NOTES },
                 onDisplay = { sheet = SheetKind.DISPLAY },
                 onHighlight = {
                     chrome = false
@@ -499,6 +601,7 @@ private fun Reader(session: ReaderSession, settings: ReaderSettings) {
                 },
                 // With page numbers the slider goes to the page its label says.
                 onSeek = { f -> goToPlace(f, info.sliderPage?.invoke(f)) },
+                onStop = { place.goTo(it.pos) },
                 onGoTo = { sheet = SheetKind.GOTO },
                 onPrevChapter = info.prevChapter?.let { b -> { place.goTo(Position(b, 0)) } },
                 onNextChapter = info.nextChapter?.let { b -> { place.goTo(Position(b, 0)) } },
@@ -537,16 +640,7 @@ private fun Reader(session: ReaderSession, settings: ReaderSettings) {
                 hasNote = made.firstOrNull()?.let(::hasNote) == true,
                 onColor = { c -> lib.settings.set { it.copy(highlightColor = c) } },
                 onNote = {
-                    made.firstOrNull()?.let { h ->
-                        val had = !h.note.isNullOrEmpty()
-                        Dialogs.showPrompt(
-                            if (had) "Edit note" else "Add note",
-                            // Emptying an existing note removes it.
-                            PromptOptions(initial = h.note ?: "", placeholder = "Your note", multiline = true, allowEmpty = had) { n ->
-                                lib.annotations.updateHighlight(id, h.id, note = n)
-                            },
-                        )
-                    }
+                    made.firstOrNull()?.let { askNote(id, it) }
                 },
                 onCopy = {
                     if (made.isNotEmpty()) {
@@ -580,18 +674,12 @@ private fun Reader(session: ReaderSession, settings: ReaderSettings) {
                     sel = null
                 },
                 onShare = {
-                    val s = sel
-                    if (readings.isEmpty() || s == null || jsTrim(texts.exact).isEmpty()) {
-                        QuoteCards.show(Quote(texts.exact, title, lib.getBook(id)?.author ?: "", id))
-                    } else {
-                        passageQuote = texts.exact
-                        passage = passageOf(texts.exact, Position(s.a.b, s.a.o), Position(s.z.b, s.z.o), book.fraction(Position(s.z.b, s.z.o))) { textOf(it) ?: "" }
-                    }
+                    QuoteCards.show(Quote(texts.exact, title, lib.getBook(id)?.author ?: "", id))
                     sel = null
                 },
             )
         }
-        NavigatorSheet(sheet == SheetKind.NAV, { sheet = null }, bars, book, pos.b) { p, mark -> place.goTo(p, mark) }
+        NavigatorSheet(sheet == SheetKind.NAV, { sheet = null }, bars, book, pos.b) { place.goTo(it) }
         SearchSheet(sheet == SheetKind.SEARCH, { sheet = null }, bars, book) { p, mark -> place.goTo(p, mark) }
         GoToSheet(
             visible = sheet == SheetKind.GOTO,
@@ -617,9 +705,23 @@ private fun Reader(session: ReaderSession, settings: ReaderSettings) {
             place.goTo(p)
         }
         LookupSheet(lookup, lang, bars) { lookup = it }
-        TogetherSheet(together, bars, readings, placed, pageNotes, { together = false }) { at ->
+        NotesSheet(sheet == SheetKind.NOTES, { sheet = null }, colors, book, ann, pos, { placeAt(it.pos, fractions[it.id] ?: 0.0) }, pageInfo?.let { "page ${it.page}" } ?: placeAt(pos, info.fraction)) { k -> place.goTo(k.pos) }
+        val tapped = card?.let { c -> ann.highlights.firstOrNull { it.id == c } }
+        LaunchedEffect(card, tapped == null) { if (tapped == null) card = null }
+        HighlightCard(
+            id, tapped,
+            tapped?.let { h -> listOfNotNull(h.chapter?.takeIf { it.isNotEmpty() }, placeAt(Position(h.b, h.s), fractions[h.id] ?: info.fraction)).joinToString(", ") } ?: "",
+            colors, { k -> card?.let { lib.annotations.updateHighlight(id, it, color = k) } }, { card = null },
+        )
+        TogetherSheet(together, bars, readings, placed, ann.highlights.map { it to (fractions[it.id] ?: 0.0) }, pageNotes, { together = false }, openThread) { at ->
             place.goTo(Position(at.b, at.o), if (at.b == at.endB) at.o to at.endO else null)
         }
-        PassageSheet(passage, bars, readings, { passage = null }) { QuoteCards.show(Quote(passageQuote, title, lib.getBook(id)?.author ?: "", id)) }
+        ThreadSheet(thread, id, colors, { thread = null }, { t ->
+            if (t.owner == Friends.meId) {
+                ann.highlights.firstOrNull { it.id == t.ref }?.let { place.goTo(Position(it.b, it.s)) }
+            } else {
+                placed.firstOrNull { it.reading == t.reading && it.note.ref == t.ref && it.note.by == t.owner }?.let { place.goTo(Position(it.at.b, it.at.o)) }
+            }
+        })
     }
 }

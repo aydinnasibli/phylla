@@ -113,10 +113,13 @@ struct TogetherView: View {
     let id: String
     @Environment(\.colorScheme) private var scheme
     private let friends = Friends.shared
+    @State private var thread: HighlightThread?
+    @State private var manifest: Manifest?
 
     var body: some View {
         let c = AppColors.of(scheme)
         let r = friends.reading(id)
+        let copy = r.flatMap(friends.copyOf)?.id
         Page(title: "", c: c) {
             if let r { content(r, c) } else { Quiet(text: "This is no longer being read together.", c: c) }
         }
@@ -131,6 +134,30 @@ struct TogetherView: View {
             if let r, r.joined { ToolbarItem(placement: .topBarTrailing) { menu(r) } }
         }
         .onChange(of: r?.joined, initial: true) { _, joined in if joined == true { friends.lookAt(id) } }
+        .task(id: copy) { manifest = copy.flatMap { AppModel.shared.library.store.loadManifest($0) } }
+        .sheet(item: $thread) { t in
+            ThreadSheet(thread: t, book: copy, c: c, onClose: { thread = nil }, onGo: copy.map { book in { open(t, book) } })
+                .presentationDetents([.medium, .large])
+                .presentationDragIndicator(.visible)
+                .presentationBackground(c.card)
+        }
+    }
+
+    private func open(_ t: HighlightThread, _ book: String) {
+        thread = nil
+        // A friend's place is only known to the reader, which finds it in this copy.
+        let h = t.owner == friends.meId ? AppModel.shared.annotations(book).highlights.first { $0.id == t.ref } : nil
+        Router.shared.openReader(book, b: h?.b, o: h?.s)
+    }
+
+    /// "Mia sees", "The others see".
+    private func others(_ r: Reading) -> String { r.members.count == 2 ? "\(withWhom(r)) sees" : "The others see" }
+
+    private func share(_ on: Bool) {
+        if on || !friends.commentsIn(id).contains(where: { $0.owner == friends.meId }) { return friends.shareHighlights(id, on) }
+        Alerts.alert(
+            "Stop sharing your highlights?", "The comments on them are deleted. Your highlights and your own notes stay.",
+            [AlertButton("Cancel", .cancel), AlertButton("Stop sharing", .destructive) { friends.shareHighlights(id, false) }])
     }
 
     private func leave() {
@@ -149,7 +176,7 @@ struct TogetherView: View {
         }
         .padding(.bottom, 24)
         if !r.joined {
-            Text("\(friends.nameOf(r.by)) wants to read this with you. If you join, everyone here sees how far you are in this book, your highlights in it, and the notes you leave for them.")
+            Text("\(friends.nameOf(r.by)) wants to read this with you. If you join, everyone here sees how far you are in this book, and your highlights in it, and you can all comment on them.")
                 .font(.app(18)).lineSpacing(3).foregroundStyle(c.text)
             WideButton(label: "Join", c: c) { friends.answerReading(id, join: true) }.padding(.top, 20)
             TextButton(label: "No thanks", c: c) { friends.answerReading(id, join: false) { leave() } }.padding(.top, 4)
@@ -172,17 +199,25 @@ struct TogetherView: View {
                 SwitchRow(
                     title: "Share my highlights",
                     text: shares
-                        ? "The others see highlights you make in this book once they get that far. Notes you add to them stay private."
-                        : "Turn this on and the others see the highlights you make from then on.",
-                    on: Binding(get: { friends.sharesHighlights(id) }, set: { friends.shareHighlights(id, $0) }), c: c)
+                        ? "\(others(r)) each one after reaching that page. You can \(r.members.count > 2 ? "all" : "both") comment."
+                        : "Turn this on and \(r.members.count == 2 ? withWhom(r) : "the others") can see and comment on the highlights you make from then on.",
+                    on: Binding(get: { friends.sharesHighlights(id) }, set: { share($0) }), c: c)
             }
             .padding(.bottom, 28)
         }
-        TheLine(r: r, c: c)
-        if r.joined, friends.notesOf(id).isEmpty {
-            Text("Select some text while reading and tap Share to leave a note or a reaction for the others.").font(.app(17)).lineSpacing(3)
-                .foregroundStyle(c.secondary).padding(.top, 20)
+        let stops = stopsOf(r, own(r))
+        ForEach(Array(stops.enumerated()), id: \.element.id) { i, s in
+            StopRow(reading: r.id, s: s, c: c, first: i == 0, last: i == stops.count - 1) { thread = $0 }
         }
+        if r.joined, stops.allSatisfy(\.isPerson) {
+            Text("Highlights show up here, ready to be commented on.").font(.app(17)).lineSpacing(3).foregroundStyle(c.secondary).padding(.top, 2)
+        }
+    }
+
+    /// One's own highlights the others see, with how far into the book they are.
+    private func own(_ r: Reading) -> [(Highlight, Double)] {
+        guard r.joined, let m = manifest, let copy = friends.copyOf(r) else { return [] }
+        return AppModel.shared.annotations(copy.id).highlights.filter { isShared(friends.saved, r.id, $0) }.map { ($0, roughFraction(m, $0.b)) }
     }
 
     private func copies(_ r: Reading) -> some View {
@@ -206,7 +241,8 @@ struct TogetherView: View {
                 Alerts.alert(
                     started ? "Stop reading together?" : "Leave?",
                     started
-                        ? "It ends for everyone, and all the notes on it are deleted. Everyone’s book stays." : "The notes you left here are deleted. Your book stays.",
+                        ? "It ends for everyone, and all the notes and comments are deleted. Everyone’s book stays."
+                        : "Your comments here, and the ones on your highlights, are deleted. Your book stays.",
                     [
                         AlertButton("Cancel", .cancel),
                         AlertButton(started ? "Stop" : "Leave", .destructive) { friends.answerReading(id, join: false) { leave() } },
@@ -221,51 +257,72 @@ struct TogetherView: View {
     }
 }
 
-/// The book as a line down the page: everyone where they are, and the notes where they were left.
-private struct TheLine: View {
-    let r: Reading
+/// What's on the line down a book read together.
+private enum Stop: Identifiable {
+    case person(Member)
+    case left(ReadingNote)
+    /// One's own highlight, that the others see.
+    case own(Highlight, Double)
+    /// Notes and highlights still ahead, next to each other.
+    case locked([ReadingNote])
+
+    var id: String {
+        switch self {
+        case .person(let m): "p:\(m.id)"
+        case .left(let n): "n:\(n.id)"
+        case .own(let h, _): "h:\(h.id)"
+        case .locked(let l): "l:\(l[0].id)"
+        }
+    }
+
+    var isPerson: Bool { if case .person = self { true } else { false } }
+}
+
+private func stopsOf(_ r: Reading, _ own: [(Highlight, Double)]) -> [Stop] {
+    let people = r.members.filter { $0.joined || !r.joined }.map { (m: Member) in (m.percent, 0, Stop.person(m)) }
+    let notes = (r.joined ? Friends.shared.passagesOf(r.id) : []).map { n in (n.at, 1, n.locked ? Stop.locked([n]) : .left(n)) }
+    let mine = own.map { h, at in (at, 1, Stop.own(h, at)) }
+    var out: [Stop] = []
+    let all = (people + notes + mine).enumerated().sorted { ($0.element.0, $0.element.1, $0.offset) < ($1.element.0, $1.element.1, $1.offset) }
+    for (_, (_, _, s)) in all {
+        if case .locked(let more) = s, case .locked(let l)? = out.last { out[out.count - 1] = .locked(l + more) } else { out.append(s) }
+    }
+    return out + r.members.filter { !$0.joined && r.joined }.map(Stop.person)
+}
+
+/// A stop on the line down the page: everyone where they are, and what was highlighted where it is.
+private struct StopRow: View {
+    let reading: String
+    let s: Stop
     let c: AppColors
+    let first: Bool
+    let last: Bool
+    let onThread: (HighlightThread) -> Void
     private let friends = Friends.shared
 
-    private enum Stop: Identifiable {
-        case person(Member)
-        case note(ReadingNote)
-        case highlight(ReadingNote)
-        /// Notes and highlights still ahead, next to each other.
-        case locked([ReadingNote])
-
-        var id: String {
-            switch self {
-            case .person(let m): m.id
-            case .note(let n), .highlight(let n): n.id
-            case .locked(let l): "locked\(l[0].id)"
-            }
-        }
-    }
-
-    private var stops: [Stop] {
-        let people = r.members.filter { $0.joined || !r.joined }.map { (m: Member) in (m.percent, 0, Stop.person(m)) }
-        let notes = (r.joined ? friends.passagesOf(r.id) : []).map { n in (n.at, 1, n.locked ? Stop.locked([n]) : n.kind == .highlight ? .highlight(n) : .note(n)) }
-        var out: [Stop] = []
-        for (_, _, s) in (people + notes).sorted(by: { ($0.0, $0.1) < ($1.0, $1.1) }) {
-            if case .locked(let more) = s, case .locked(let l)? = out.last { out[out.count - 1] = .locked(l + more) } else { out.append(s) }
-        }
-        return out + r.members.filter { !$0.joined && r.joined }.map(Stop.person)
-    }
-
     var body: some View {
-        VStack(alignment: .leading, spacing: 18) {
-            ForEach(stops) { s in
-                switch s {
-                case .person(let m): person(m)
-                case .note(let n): sticky(n).padding(.leading, 64)
-                case .highlight(let n): highlight(n).padding(.leading, 64)
-                case .locked(let l): locked(l).padding(.leading, 64)
+        Group {
+            switch s {
+            case .person(let m): person(m)
+            case .left(let n):
+                if n.kind == .highlight, let ref = n.ref {
+                    card(HighlightThread(reading: reading, owner: n.by, ref: ref), n.quote ?? "", n.color, n.at)
+                } else {
+                    sticky(n).padding(.leading, 56)
                 }
+            case .own(let h, let at): card(HighlightThread(reading: reading, owner: friends.meId ?? "", ref: h.id), h.text, h.color, at)
+            case .locked(let l): locked(l).padding(.leading, 56)
             }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
-        .background(alignment: .leading) { c.board.frame(width: 12).padding(.leading, 14).padding(.vertical, 18) }
+        .padding(.bottom, 18)
+        .background(alignment: .topLeading) {
+            c.board.frame(width: 12).frame(maxHeight: last ? 20 : .infinity).padding(.top, first ? 20 : 0).padding(.leading, 14)
+        }
+    }
+
+    private func card(_ t: HighlightThread, _ quote: String, _ color: HighlightColor, _ at: Double) -> some View {
+        SharedHighlightCard(thread: t, by: t.owner, quote: quote, color: color, at: percentText(at), c: c) { onThread(t) }.frame(maxWidth: 420).padding(.leading, 56)
     }
 
     @ViewBuilder private func person(_ m: Member) -> some View {
@@ -297,27 +354,12 @@ private struct TheLine: View {
             .frame(maxWidth: .infinity, alignment: .leading)
             .padding(.leading, 16).padding(.vertical, 14)
             .accessibilityElement(children: .combine)
-            NoteMenu(reading: r.id, n: n) {
+            NoteMenu(reading: reading, n: n) {
                 Image(systemName: "ellipsis").font(.system(size: 16, weight: .semibold)).foregroundStyle(STICKY_INK).frame(width: 44, height: 44).contentShape(Rectangle())
             }
         }
         .background(STICKY)
         .rotationEffect(.degrees(stableHash(n.id) % 2 == 0 ? -1.2 : 1))
-        .frame(maxWidth: 420)
-    }
-
-    private func highlight(_ n: ReadingNote) -> some View {
-        HStack(alignment: .top, spacing: 0) {
-            VStack(alignment: .leading, spacing: 6) {
-                HighlightedText(n: n, c: c)
-                Text("\(friends.nameOf(n.by)), \(percentText(n.at))").font(.app(15)).foregroundStyle(c.secondary).padding(.leading, 14)
-            }
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .accessibilityElement(children: .combine)
-            NoteMenu(reading: r.id, n: n) {
-                Image(systemName: "ellipsis").font(.system(size: 16, weight: .semibold)).foregroundStyle(c.secondary).frame(width: 44, height: 44).contentShape(Rectangle())
-            }
-        }
         .frame(maxWidth: 420)
     }
 

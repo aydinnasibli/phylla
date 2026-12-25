@@ -84,6 +84,19 @@ export interface PageMark {
   s: number;
   e: number;
   color: string;
+  /** A tap on it is told (openMark) instead of turning the page. */
+  id?: string;
+  /** A line under it, in this colour: it has something written on it. */
+  line?: string;
+  /** Drawn in the margin beside its last line. */
+  badge?: PageBadge;
+}
+
+/** A round badge in the margin: an initial or a number, or (no text) a small note. */
+export interface PageBadge {
+  text: string;
+  color: string;
+  ink: string;
 }
 
 export type ToPage =
@@ -157,6 +170,8 @@ export type FromPage =
   /** Text selected (whole words not required: its handles move by characters). `end` is exclusive. */
   | { t: 'selection'; start: DrawnPoint; end: DrawnPoint; startCaret: PageCaret; endCaret: PageCaret }
   | { t: 'noSelection' }
+  /** A tap on marks that have an id: theirs, the one on top first. */
+  | { t: 'openMark'; ids: string[] }
   /** The highlight tool: a tap on text (null: off the text). */
   | { t: 'markTap'; at: DrawnPoint | null }
   /** The highlight tool: dragged from `from` to `to`; nulls = cancelled; `done` when lifted. */

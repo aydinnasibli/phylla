@@ -111,12 +111,23 @@ struct YouView: View {
             .font(.app(14)).lineSpacing(3).foregroundStyle(c.secondary)
             .frame(maxWidth: .infinity, alignment: .leading)
             .padding(.top, 18)
+            Text(Self.version)
+                .font(.app(13)).foregroundStyle(c.secondary)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .padding(.top, 18)
         }
         .buttonStyle(CardPress())
         .readableColumn()
         .padding(.horizontal, WALL).padding(.top, 10).padding(.bottom, 32)
         .background(c.card)
     }
+
+    /// With the build's date: iPhone builds are installed from Xcode and all carry the same number.
+    private static let version: String = {
+        let number = Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? ""
+        let built = Bundle.main.executableURL.flatMap { try? $0.resourceValues(forKeys: [.contentModificationDateKey]).contentModificationDate }
+        return "Version \(number)" + (built.map { ", \(dateText($0, "dMMMMyyyy"))" } ?? "")
+    }()
 
     /// Under a bar: the weekday, the month, or the date of every seventh day.
     private func label(_ i: Int, _ b: HistoryBar) -> String {

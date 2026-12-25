@@ -151,12 +151,34 @@ public struct PageMark: Codable, Sendable, Equatable {
     public var s: Int
     public var e: Int
     public var color: String
+    /// A tap on it is told (openMark) instead of turning the page.
+    public var id: String?
+    /// A line under it, in this colour: it has something written on it.
+    public var line: String?
+    /// Drawn in the margin beside its last line.
+    public var badge: PageBadge?
 
-    public init(b: Int, s: Int, e: Int, color: String) {
+    public init(b: Int, s: Int, e: Int, color: String, id: String? = nil, line: String? = nil, badge: PageBadge? = nil) {
         self.b = b
         self.s = s
         self.e = e
         self.color = color
+        self.id = id
+        self.line = line
+        self.badge = badge
+    }
+}
+
+/// A round badge in the margin: an initial or a number, or (no text) a small note.
+public struct PageBadge: Codable, Sendable, Equatable {
+    public var text: String
+    public var color: String
+    public var ink: String
+
+    public init(text: String, color: String, ink: String) {
+        self.text = text
+        self.color = color
+        self.ink = ink
     }
 }
 
@@ -281,6 +303,8 @@ public enum FromPage: Decodable, Sendable, Equatable {
     /// Text selected (whole words not required). `end` is exclusive.
     case selection(start: DrawnPoint, end: DrawnPoint, startCaret: PageCaret, endCaret: PageCaret)
     case noSelection
+    /// A tap on marks that have an id: theirs, the one on top first.
+    case openMark([String])
     /// The highlight tool: a tap on text (nil: off the text).
     case markTap(DrawnPoint?)
     /// The highlight tool: dragged from `from` to `to`; nils = cancelled; `done` when lifted.
@@ -290,7 +314,7 @@ public enum FromPage: Decodable, Sendable, Equatable {
     case unknown(String)
 
     private enum K: String, CodingKey {
-        case t, first, next, chunk, turned, key, lastPage, pages, chunks, counts, target, start, end, startCaret, endCaret, at, from, to, done, message
+        case t, first, next, chunk, turned, key, lastPage, pages, chunks, counts, target, start, end, startCaret, endCaret, at, from, to, done, message, ids
     }
 
     public init(from decoder: Decoder) throws {
@@ -317,6 +341,7 @@ public enum FromPage: Decodable, Sendable, Equatable {
                 start: try c.decode(DrawnPoint.self, forKey: .start), end: try c.decode(DrawnPoint.self, forKey: .end),
                 startCaret: try c.decode(PageCaret.self, forKey: .startCaret), endCaret: try c.decode(PageCaret.self, forKey: .endCaret))
         case "noSelection": self = .noSelection
+        case "openMark": self = .openMark(try c.decode([String].self, forKey: .ids))
         case "markTap": self = .markTap(try c.decodeIfPresent(DrawnPoint.self, forKey: .at))
         case "markDrag":
             self = .markDrag(

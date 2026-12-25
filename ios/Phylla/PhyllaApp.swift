@@ -83,6 +83,7 @@ struct RootView: View {
                 .navigationDestination(for: Route.self) { r in
                     switch r {
                     case .book(let id): BookDetailsView(id: id)
+                    case .notes(let id, let f): NotesView(only: id, start: f)
                     case .shelf(let f): ShelfView(filter: f)
                     case .catalog: CatalogView()
                     case .finished(let id): FinishedView(id: id)

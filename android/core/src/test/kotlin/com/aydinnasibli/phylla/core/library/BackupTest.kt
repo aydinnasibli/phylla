@@ -136,7 +136,7 @@ class BackupRoundTripTest {
         val bytes = "Call me Ishmael. Some years ago...".toByteArray()
         val (a, id) = library("a", bytes)
         a.annotations.addHighlight(id, 1, 5, 10, HighlightColor.BLUE, "years", "when?")
-        a.annotations.addBookmark(id, 2, 0, "It is a way")
+        a.annotations.nameBookmark(id, a.annotations.addBookmark(id, 2, 0, "It is a way").id, " The spleen ")
         a.library.updateBook(id) { it.copy(position = Position(2, 3), percent = 0.8, openedAt = 1000, finished = true) }
         val c = a.collections.createCollection("Sea stories")
         a.collections.toggleInCollection(id, c.id)
@@ -166,6 +166,7 @@ class BackupRoundTripTest {
         val ann = b.annotations.get(other)
         assertEquals(listOf("when?"), ann.highlights.map { it.note })
         assertEquals(listOf("It is a way"), ann.bookmarks.map { it.snippet })
+        assertEquals(listOf("The spleen"), ann.bookmarks.map { it.name })
         val book = b.library.getBook(other)!!
         assertEquals(Position(2, 3), book.position)
         assertEquals(true, book.finished)

@@ -56,3 +56,7 @@ html, html * { -webkit-user-select: none; user-select: none; -webkit-touch-callo
 #sel .knob::before { content: ''; position: absolute; left: -5px; width: 12px; height: 12px; border-radius: 6px; background: var(--knob); }
 #sel .a::before { top: -11px; }
 #sel .z::before { bottom: -11px; }
+/* Beside a highlight's last line, in the margin: who made it, how many comments it has, or that it has a note (marks.ts). */
+.badges { position: absolute; left: 0; top: 0; width: 0; height: 0; pointer-events: none; }
+.badge { position: absolute; box-sizing: border-box; border-radius: 50%; display: flex; align-items: center; justify-content: center; font: 700 11px/1 system-ui, sans-serif; }
+.badge svg { width: 100%; height: 100%; fill: none; stroke: currentColor; stroke-width: 1.1; stroke-linecap: round; }

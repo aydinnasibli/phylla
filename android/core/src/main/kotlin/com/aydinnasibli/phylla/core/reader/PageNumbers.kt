@@ -9,6 +9,7 @@
 // Pure, so it's tested.
 package com.aydinnasibli.phylla.core.reader
 
+import com.aydinnasibli.phylla.core.engine.Position
 import com.aydinnasibli.phylla.core.engine.jsRound
 import kotlin.math.abs
 import kotlin.math.ceil
@@ -173,6 +174,20 @@ class PageNumbers(
         val pos = starts[c] + maxOf(0.0, minOf(1.0, f)) * (ends[c] - starts[c])
         val n = floor(pos + 1e-9).toInt() + 1
         return maxOf(1, minOf(n, if (share(c) > 0) first(c) + share(c) - 1 else n, total))
+    }
+}
+
+/**
+ * The page a place is on, told from its estimate `n` (PageNumbers.at) and
+ * from the pages shown, `page` to `last`, which hold `pos` up to `end` (null:
+ * to the end of the book). What's on them is on them, whatever the estimate.
+ */
+fun pageBeside(n: Int, at: Position, pos: Position, end: Position?, page: Int, last: Int): Int {
+    fun before(p: Position, q: Position) = p.b < q.b || (p.b == q.b && p.o < q.o)
+    return when {
+        before(at, pos) -> minOf(n, page)
+        end == null || before(at, end) -> maxOf(page, minOf(n, last))
+        else -> maxOf(n, last)
     }
 }
 

@@ -1,17 +1,11 @@
-// Reading together, in the book: friends' notes drawn on the page, a chip
-// when the page has one, everyone's progress, and leaving a note.
+// Reading together, in the book: friends' highlights and notes drawn on the
+// page, a chip when the page has one, and everyone's progress.
 package com.aydinnasibli.phylla.friends
 
-import androidx.compose.foundation.background
 import androidx.compose.foundation.border
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
@@ -22,12 +16,12 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.lifecycle.repeatOnLifecycle
 import com.aydinnasibli.phylla.PhyllaApp
 import com.aydinnasibli.phylla.core.engine.Position
 import com.aydinnasibli.phylla.core.library.HighlightColor
@@ -40,30 +34,29 @@ import com.aydinnasibli.phylla.core.reader.BookData
 import com.aydinnasibli.phylla.core.reader.Mark
 import com.aydinnasibli.phylla.core.reader.ReadingPlace
 import com.aydinnasibli.phylla.core.social.HIGHLIGHT
-import com.aydinnasibli.phylla.core.social.NOTE
-import com.aydinnasibli.phylla.core.social.Passage
 import com.aydinnasibli.phylla.core.social.REACTION
-import com.aydinnasibli.phylla.core.social.REACTIONS
 import com.aydinnasibli.phylla.core.social.Reading
 import com.aydinnasibli.phylla.core.social.ReadingNote
 import com.aydinnasibli.phylla.core.social.onPage
 import com.aydinnasibli.phylla.core.social.placeNotes
+import com.aydinnasibli.phylla.core.library.Highlight
+import com.aydinnasibli.phylla.core.library.hasNote
+import com.aydinnasibli.phylla.core.library.highlightLine
+import com.aydinnasibli.phylla.core.reader.web.PageBadge
+import com.aydinnasibli.phylla.core.social.Comment
+import com.aydinnasibli.phylla.library.coverColor
+import com.aydinnasibli.phylla.ui.hex
 import com.aydinnasibli.phylla.looking.SmallHeading
 import com.aydinnasibli.phylla.ui.Action
 import com.aydinnasibli.phylla.ui.AppColors
 import com.aydinnasibli.phylla.ui.Dialogs
-import com.aydinnasibli.phylla.ui.Haptic
-import com.aydinnasibli.phylla.ui.PromptOptions
-import com.aydinnasibli.phylla.ui.QuoteFont
 import com.aydinnasibli.phylla.ui.Sheet
 import com.aydinnasibli.phylla.ui.SheetColors
-import com.aydinnasibli.phylla.ui.Tap
 import com.aydinnasibli.phylla.ui.appColors
 import com.aydinnasibli.phylla.ui.hexColor
 import com.aydinnasibli.phylla.ui.onAccent
 import com.aydinnasibli.phylla.ui.rememberStore
 import java.io.File
-import kotlin.math.min
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
@@ -112,15 +105,50 @@ fun rememberPlacedNotes(id: String, book: BookData, place: ReadingPlace, dir: Fi
     }
 }
 
+/** What a mark on the page stands for, as its id there. */
+sealed interface Marked {
+    /** One's own highlight. */
+    data class Mine(val id: String) : Marked
+    /** A friend's highlight, or a note. */
+    data class Theirs(val reading: String, val note: String) : Marked
+
+    companion object {
+        fun of(id: String): Marked? {
+            val parts = id.split(':')
+            return if (parts.size == 2 && parts[0] == "m") Mine(parts[1]) else if (parts.size == 3 && parts[0] == "f") Theirs(parts[1], parts[2]) else null
+        }
+    }
+}
+
+/** A highlight of one's own: a line under it and a mark in the margin when something is written on it. `said`: the comments on it. */
+fun ownMark(h: Highlight, theme: Theme, said: List<Comment>): Mark {
+    val line = highlightLine(h.color, theme.dark)
+    val badge = if (said.isNotEmpty()) PageBadge("${said.size}", theme.text, theme.bg) else if (hasNote(h)) PageBadge("", line, theme.bg) else null
+    return Mark(h.s, h.e, highlightColor(h.color, theme.dark), "m:${h.id}", if (badge != null) line else null, badge)
+}
+
 /** Friends' passages, as drawable marks per block, under the highlights. */
 fun marksOf(placed: List<PlacedNote>, theme: Theme): Map<Int, List<Mark>> {
     val out = HashMap<Int, List<Mark>>()
     for (p in placed) {
+        val n = p.note
+        val highlight = n.kind == HIGHLIGHT
+        val hue = HighlightColor.of(n.body) ?: HighlightColor.YELLOW
         // Paler than this reader's own.
-        val color = if (p.note.kind == HIGHLIGHT) highlightColor(HighlightColor.of(p.note.body) ?: HighlightColor.YELLOW, theme.dark) + "99" else theme.accent + "2A"
+        val color = if (highlight) highlightColor(hue, theme.dark) + "99" else theme.accent + "2A"
+        val said = n.ref?.let { Friends.commentsOn(p.reading, n.by, it).size } ?: 0
+        val name = Friends.nameOf(n.by)
+        val badge = when {
+            said > 0 -> PageBadge("$said", coverColor(n.by).hex(), "#FFFFFF")
+            n.by == Friends.meId -> null
+            else -> PageBadge(name.take(name.offsetByCodePoints(0, minOf(1, name.length))).uppercase(), coverColor(n.by).hex(), "#FFFFFF")
+        }
         for (b in p.at.b..p.at.endB) {
             // The page stops at the paragraph's end.
-            val m = Mark(if (b == p.at.b) p.at.o else 0, if (b == p.at.endB) p.at.endO else 1_000_000, color)
+            val m = Mark(
+                if (b == p.at.b) p.at.o else 0, if (b == p.at.endB) p.at.endO else 1_000_000, color, "f:${p.reading}:${n.id}",
+                if (said > 0) highlightLine(hue, theme.dark) else null, if (b == p.at.endB) badge else null,
+            )
             out[b] = (out[b] ?: emptyList()) + m
         }
     }
@@ -155,9 +183,12 @@ fun TellProgress(id: String, book: BookData, place: ReadingPlace, readings: List
     LaunchedEffect(due) { if (due.isNotEmpty()) latest() }
     val owner = LocalLifecycleOwner.current
     LaunchedEffect(readings.map { it.id }) {
-        while (true) {
-            if (owner.lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED)) latest()
-            delay(45_000)
+        // Started again at every return to the app: what friends said meanwhile is there at once.
+        owner.repeatOnLifecycle(Lifecycle.State.STARTED) {
+            while (true) {
+                latest()
+                delay(45_000)
+            }
         }
     }
     DisposableEffect(owner) {
@@ -171,73 +202,59 @@ fun TellProgress(id: String, book: BookData, place: ReadingPlace, readings: List
 }
 
 /** The app's colours, taken from the reader's bars. */
-private fun colorsOf(t: Theme, c: AppColors) = c.copy(
+fun colorsOf(t: Theme, c: AppColors) = c.copy(
     bg = hexColor(t.bg), card = hexColor(t.chrome), elevated = hexColor(t.bg), text = hexColor(t.text), secondary = hexColor(t.muted),
     border = hexColor(t.border), accent = hexColor(t.accent), accentText = onAccent(t), chip = hexColor(t.border), dark = t.dark,
 )
 
-/** Who else is reading the book, and the notes so far. `only`: just these notes (the page's). */
+/** Something in the sheet's list: a friend's note or highlight, or a highlight of one's own that's talked about. */
+private class Entry(val at: Double, val note: ReadingNote?, val own: Highlight?)
+
+/**
+ * Who else is reading the book, and what's been said so far. `only`: just these
+ * notes (the page's). `own`: one's highlights in this copy, with how far in they are.
+ */
 @Composable
-fun TogetherSheet(visible: Boolean, theme: Theme, readings: List<Reading>, placed: List<PlacedNote>, only: Set<String>?, onClose: () -> Unit, onGo: (Located) -> Unit) {
+fun TogetherSheet(
+    visible: Boolean, theme: Theme, readings: List<Reading>, placed: List<PlacedNote>, own: List<Pair<Highlight, Double>>, only: Set<String>?,
+    onClose: () -> Unit, onThread: (Thread) -> Unit, onGo: (Located) -> Unit,
+) {
     val c = colorsOf(theme, appColors())
     Sheet(visible, onClose, SheetColors(c.elevated, c.text, c.border), title = if (only != null) "On this page" else "Reading together", scroll = true) {
         Column(Modifier.padding(start = 16.dp, end = 16.dp, bottom = 16.dp)) {
             for (r in readings) {
                 val notes = Friends.passagesOf(r.id)
-                val open = notes.filter { !it.locked && (only == null || it.id in only) }
+                val me = Friends.meId
+                val said = if (only == null && me != null) own.filter { (h, _) -> Friends.commentsOn(r.id, me, h.id).isNotEmpty() } else emptyList()
+                val entries = (notes.filter { !it.locked && (only == null || it.id in only) }.map { Entry(it.at, it, null) } + said.map { (h, at) -> Entry(at, null, h) }).sortedByDescending { it.at }
                 if (only == null) {
                     if (readings.size > 1) SmallHeading("With ${withWhom(r)}", c)
                     Card(c) { for (m in r.members) MemberRow(m, c) }
                 }
-                for (n in open.asReversed()) {
+                for (e in entries) {
+                    val n = e.note
+                    if (n == null) {
+                        val h = e.own!!
+                        val t = Thread(r.id, me!!, h.id)
+                        SharedHighlightCard(t, me, h.text, h.color, percentText(e.at), c, Modifier.padding(top = 8.dp)) { onThread(t) }
+                        continue
+                    }
                     val at = placed.firstOrNull { it.note.id == n.id }?.at
                     // Found in this copy, but not read up to yet: it waits, and in another edition it may not be here at all.
-                    if (at == null && n.by != Friends.meId) continue
-                    Card(c, Modifier.padding(top = 8.dp)) { NoteLine(r.id, n, c, if (at == null || only != null) null else ({ onGo(at) })) }
+                    if (at == null && n.by != me) continue
+                    if (n.kind == HIGHLIGHT) {
+                        val t = n.ref?.let { Thread(r.id, n.by, it) }
+                        SharedHighlightCard(t, n.by, n.quote, HighlightColor.of(n.body) ?: HighlightColor.YELLOW, percentText(n.at), c, Modifier.padding(top = 8.dp)) { if (t != null) onThread(t) else if (at != null) onGo(at) }
+                    } else {
+                        Card(c, Modifier.padding(top = 8.dp)) { NoteLine(r.id, n, c, if (at == null || only != null) null else ({ onGo(at) })) }
+                    }
                 }
                 if (only == null) {
                     val locked = notes.filter { it.locked }
                     if (locked.isNotEmpty()) LockedLine(locked.size, locked.first().at, c)
-                    if (notes.isEmpty()) {
-                        Text("Select some text and tap Share to leave a note or a reaction.", color = c.secondary, fontSize = 16.sp, lineHeight = 22.sp, modifier = Modifier.padding(vertical = 12.dp))
+                    if (notes.isEmpty() && entries.isEmpty()) {
+                        Text("Highlights you share show up here once they’re commented on, and your friends’ once you reach them.", color = c.secondary, fontSize = 16.sp, lineHeight = 22.sp, modifier = Modifier.padding(vertical = 12.dp))
                     }
-                }
-            }
-        }
-    }
-}
-
-/** What to do with a passage selected in a book read together. */
-@Composable
-fun PassageSheet(passage: Passage?, theme: Theme, readings: List<Reading>, onClose: () -> Unit, onQuote: () -> Unit) {
-    val c = colorsOf(theme, appColors())
-    // Kept while the sheet slides away.
-    var last by remember { mutableStateOf(passage) }
-    if (passage != null) last = passage
-    Sheet(passage != null, onClose, SheetColors(c.elevated, c.text, c.border)) {
-        val p = last ?: return@Sheet
-        Column(Modifier.padding(horizontal = 16.dp, vertical = 10.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            Text("“${p.quote}”", color = c.secondary, fontFamily = QuoteFont, fontSize = 16.sp, lineHeight = 24.sp, maxLines = 3, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(horizontal = 4.dp))
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                for (r in REACTIONS) {
-                    Tap(
-                        { onClose(); toReading(readings) { Friends.addNote(it, REACTION, r, p) } },
-                        Modifier.weight(1f).heightIn(min = 52.dp).background(c.card, RoundedCornerShape(16.dp)),
-                        haptic = com.aydinnasibli.phylla.ui.Haptic.LIGHT,
-                        label = "React with $r",
-                    ) { Text(r, fontSize = 24.sp) }
-                }
-            }
-            Card(c) {
-                ActionLine("chatbubble-ellipses-outline", "Write a note", c) {
-                    onClose()
-                    toReading(readings) { reading ->
-                        Dialogs.showPrompt("Note for ${Friends.reading(reading)?.let(::withWhom) ?: "friends"}", PromptOptions(placeholder = "Opens when they get here", confirm = "Send", multiline = true) { Friends.addNote(reading, NOTE, it.take(2000), p) })
-                    }
-                }
-                ActionLine("share-outline", "Share as a quote", c) {
-                    onClose()
-                    onQuote()
                 }
             }
         }
@@ -245,7 +262,7 @@ fun PassageSheet(passage: Passage?, theme: Theme, readings: List<Reading>, onClo
 }
 
 /** With the same book read in two groups, asks which one it's for. */
-private fun toReading(readings: List<Reading>, then: (String) -> Unit) {
+fun toReading(readings: List<Reading>, then: (String) -> Unit) {
     if (readings.size == 1) return then(readings[0].id)
-    Dialogs.showActions("For whom?", readings.map { r -> Action(withWhom(r), "people-outline") { then(r.id) } })
+    Dialogs.showActions("With whom?", readings.map { r -> Action(withWhom(r), "people-outline") { then(r.id) } })
 }

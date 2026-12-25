@@ -24,6 +24,7 @@ import com.aydinnasibli.phylla.core.reader.HighlightTool
 import com.aydinnasibli.phylla.core.reader.PlaceSaver
 import com.aydinnasibli.phylla.core.reader.ReadingPlace
 import com.aydinnasibli.phylla.core.reader.bookTextOf
+import com.aydinnasibli.phylla.friends.Friends
 import com.aydinnasibli.phylla.ui.AlertButton
 import com.aydinnasibli.phylla.ui.Alerts
 import com.aydinnasibli.phylla.ui.ButtonStyle
@@ -102,7 +103,7 @@ class ReaderSession(val id: String, private val lib: PhyllaLibrary, entry: BookE
     var feedback: () -> Unit = {}
 
     val tool = HighlightTool(
-        edits = HighlightEdits.of(lib.annotations, id),
+        edits = HighlightEdits.of(lib.annotations, id) { Friends.commentsOnMine(it.id).isNotEmpty() },
         textOf = bookTextOf(book),
         chapterOf = { book.chapterAt(it)?.t },
         confirm = ::confirm,
@@ -112,12 +113,12 @@ class ReaderSession(val id: String, private val lib: PhyllaLibrary, entry: BookE
 
     private fun confirm(kind: Confirm, yes: () -> Unit) = when (kind) {
         Confirm.HIGHLIGHT_OVER_NOTE -> Alerts.alert(
-            "Highlight over a note?",
-            "Text here is already highlighted with a note. The new highlight replaces it, and the note is deleted.",
+            "Highlight over what’s written here?",
+            "Text here is already highlighted, with a note or comments on it. The new highlight replaces it, and they’re deleted.",
             listOf(AlertButton("Cancel", ButtonStyle.CANCEL), AlertButton("Highlight", ButtonStyle.DESTRUCTIVE, yes)),
         )
         Confirm.DELETE_NOTED_HIGHLIGHT -> Alerts.alert(
-            "Delete highlight and its note?",
+            "Delete highlight and what’s written on it?",
             null,
             listOf(AlertButton("Cancel", ButtonStyle.CANCEL), AlertButton("Delete", ButtonStyle.DESTRUCTIVE, yes)),
         )

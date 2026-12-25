@@ -210,7 +210,7 @@ struct WebReader: View {
             t.bg
             if page {
                 PageHeader(
-                    left: frame.left, right: frame.right, settings: s, size: size, title: chapter ?? title, bookmarked: bookmarked, t: t
+                    left: frame.left, right: frame.right, settings: s, size: size, title: chapter ?? title, t: t
                 )
                 .frame(width: now.width, height: HEADER)
                 .offset(y: area.top)
@@ -257,6 +257,13 @@ struct WebReader: View {
                     area: area, now: now, t: t, settings: s,
                     text: "\(pct)%\(book.complete ? "" : " · \(preparing)")\(footerRight.isEmpty ? "" : " · \(footerRight)")")
             }
+            // A ribbon hanging from the top of a bookmarked page. Scrolling, text goes under it: it stays in the margin then.
+            if bookmarked && !props.marking {
+                RibbonShape().fill(RIBBON_RED).frame(width: page ? 18 : min(14, max(5, s.margin - 6)), height: area.top + HEADER - 4)
+                    .frame(width: now.width, alignment: .trailing).offset(x: -(area.right + (page ? 12 : 3)))
+                    .allowsHitTesting(false)
+                    .accessibilityElement().accessibilityLabel("Bookmarked page")
+            }
             // The page's colour until the text is drawn for this size (taps wait too). Not over a message.
             if covered && ctl.broken == nil && !waitingForPlace {
                 t.bg.contentShape(Rectangle()).onTapGesture(perform: onCoveredTap)
@@ -287,35 +294,26 @@ private struct PageHeader: View {
     let settings: ReaderSettings
     let size: CGFloat
     let title: String
-    let bookmarked: Bool
     let t: ThemeColors
 
     var body: some View {
         let side = ceil(64 * min(META_SCALE, max(1, UIFontMetrics.default.scaledValue(for: 100) / 100)))
-        ZStack(alignment: .topTrailing) {
-            StatusClock { time, battery in
-                HStack(spacing: 0) {
-                    if settings.showClock {
-                        Text(time).lineLimit(1).frame(width: side, alignment: .leading)
-                    }
-                    Text(title).lineLimit(1).truncationMode(.tail).multilineTextAlignment(.center).frame(maxWidth: .infinity)
-                    if settings.showClock {
-                        BatteryView(level: battery, color: t.muted, size: size).frame(width: side, alignment: .trailing)
-                    }
+        StatusClock { time, battery in
+            HStack(spacing: 0) {
+                if settings.showClock {
+                    Text(time).lineLimit(1).frame(width: side, alignment: .leading)
+                }
+                Text(title).lineLimit(1).truncationMode(.tail).multilineTextAlignment(.center).frame(maxWidth: .infinity)
+                if settings.showClock {
+                    BatteryView(level: battery, color: t.muted, size: size).frame(width: side, alignment: .trailing)
                 }
             }
-            .font(.system(size: size))
-            .foregroundStyle(t.muted)
-            .padding(.leading, left + (settings.showClock ? 0 : 22))
-            .padding(.trailing, right + 22)
-            .frame(maxHeight: .infinity)
-            if bookmarked {
-                Image(systemName: "bookmark.fill").font(.system(size: 16)).foregroundStyle(t.accent)
-                    .frame(width: 20, height: 20)
-                    .offset(x: -10, y: 2)
-                    .accessibilityLabel("Bookmarked")
-            }
         }
+        .font(.system(size: size))
+        .foregroundStyle(t.muted)
+        .padding(.leading, left + (settings.showClock ? 0 : 22))
+        .padding(.trailing, right + 22)
+        .frame(maxHeight: .infinity)
     }
 }
 

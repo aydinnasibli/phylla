@@ -70,6 +70,7 @@ private final class KeychainSession: SessionStore {
     @ObservationIgnored private var sending = false
     @ObservationIgnored private var highlightLine: Task<Void, Never>?
     @ObservationIgnored private var highlightsSoon: Task<Void, Never>?
+    @ObservationIgnored private var commentLine: Task<Void, Never>?
     @ObservationIgnored private var model: AppModel { AppModel.shared }
     @ObservationIgnored private var file: URL { model.storage.file("friends.json") }
 
@@ -153,6 +154,8 @@ private final class KeychainSession: SessionStore {
             s.copies = s.copies.filter { here.contains($0.key) }
             s.reached = s.reached.filter { here.contains($0.key) }
             s.waiting = s.waiting.filter { here.contains($0.reading) }
+            s.commentsWaiting = s.commentsWaiting?.filter { here.contains($0.reading) }
+            s.commentsSeen = s.commentsSeen?.filter { here.contains($0.key) }
             if h.me?.sharing != true { s.sent = nil }
             s = withShares(s, now())
         }
@@ -293,6 +296,7 @@ private final class KeychainSession: SessionStore {
         await sendNotes()
         await syncShelf()
         await syncHighlights()
+        await sendComments()
     }
 
     /// The shelf changed: a book was read or finished, hidden or shown.
@@ -435,6 +439,7 @@ private final class KeychainSession: SessionStore {
                 // The server answers again: what was made while it didn't goes now.
                 await sendNotes()
                 await syncHighlights()
+                await sendComments()
             }
         }
     }
@@ -457,20 +462,12 @@ private final class KeychainSession: SessionStore {
         // Left meanwhile.
         guard let i = saved.home?.readings.firstIndex(where: { $0.id == d.id }) else { return }
         change {
-            $0.details[d.id] = d
+            $0 = withDetail($0, d)
             $0.home?.readings[i].members = d.members
         }
     }
 
-    func addNote(_ reading: String, _ kind: ReadingNote.Kind, _ body: String, _ p: Passage) {
-        guard let me = meId else { return }
-        let n = ReadingNote(
-            id: UUID().uuidString.lowercased(), by: me, kind: kind, body: body.trimmed, quote: p.quote, before: p.before, after: p.after, at: p.at,
-            made: Date().timeIntervalSince1970 * 1000)
-        change { $0.waiting.append(WaitingNote(reading: reading, note: n)) }
-        Task { await sendNotes() }
-    }
-
+    /// Notes an earlier version left waiting.
     private func sendNotes() async {
         // One at a time; a note added meanwhile is taken along.
         if sending { return }
@@ -504,6 +501,7 @@ private final class KeychainSession: SessionStore {
         change {
             $0.shares = ($0.shares ?? [:]).merging([reading: HighlightShare(on: on, since: now(), clear: true)]) { $1 }
             $0.highlightsTold = true
+            $0 = withoutOwnComments($0, reading, me: meId)
         }
         Task { await syncHighlights() }
     }
@@ -532,7 +530,7 @@ private final class KeychainSession: SessionStore {
         guard let r else { return }
         Alerts.alert(
             "Share your highlights?",
-            "You’re reading this book with \(withWhom(r)). Highlights you make in it show up for them once they get that far. Notes you add to a highlight stay private. You can turn this off on the book’s page in Friends.",
+            "You’re reading this book with \(withWhom(r)). Highlights you make in it show up for them once they get that far, and you can all comment on them. Notes only for you stay private. You can turn this off on the book’s page in Friends.",
             [
                 AlertButton("Don’t share", .cancel) { self.shareHighlights(r.id, false) },
                 AlertButton("Share") {
@@ -560,7 +558,7 @@ private final class KeychainSession: SessionStore {
             let copy = copyOf(r)
             // No copy here now: what was shared stays.
             if copy == nil && !share.clear { continue }
-            let changes = highlightChanges(share, copy.map { model.library.annotations.annotations($0.id).highlights } ?? [])
+            let changes = highlightChanges(share, copy.map { model.library.annotations.annotations($0.id).highlights } ?? [], commented: commentedOn(saved, id))
             if changes.none { continue }
             var going: [SharedHighlight] = []
             if let copy, !changes.changed.isEmpty {
@@ -600,6 +598,102 @@ private final class KeychainSession: SessionStore {
         act { [self] in
             try await ask { try await $0.deleteNote(id) }
             change { $0.details[reading]?.notes.removeAll { $0.id == id } }
+        }
+    }
+
+    // MARK: - comments on highlights
+
+    func commentsIn(_ reading: String) -> [Comment] { PhyllaCore.commentsIn(saved, reading) }
+
+    func commentsOn(_ reading: String, _ owner: String, _ ref: String) -> [Comment] { commentsIn(reading).on(owner, ref) }
+
+    /// The readings whose people see this highlight of one's own.
+    func sharedIn(_ book: String, _ h: Highlight) -> [Reading] { readingsOf(book).filter { isShared(saved, $0.id, h) } }
+
+    /// What friends and this person said on one's own highlights, by highlight, wherever they're shared.
+    func commentsOnMine() -> [String: [Comment]] {
+        guard let me = meId, let shares = saved.shares else { return [:] }
+        return Dictionary(grouping: shares.keys.sorted().flatMap(commentsIn).filter { $0.owner == me }, by: \.ref)
+    }
+
+    func commentsOnMine(_ ref: String) -> [Comment] { commentsOnMine()[ref] ?? [] }
+
+    func isUnsent(_ comment: String) -> Bool { saved.commentsWaiting?.contains { $0.comment.id == comment } == true }
+
+    func newIn(_ reading: String) -> [Comment] { newComments(saved, reading, me: meId) }
+
+    func seen(_ reading: String, _ comments: [Comment]) { change { $0 = withSeen($0, reading, comments.map(\.id)) } }
+
+    func addComment(_ reading: String, _ owner: String, _ ref: String, _ body: String, kind: ReadingNote.Kind = .note) {
+        guard let me = meId else { return }
+        let c = Comment(id: UUID().uuidString.lowercased(), by: me, owner: owner, ref: ref, kind: kind, body: body.trimmed, made: now())
+        change { $0 = withWaiting($0, WaitingComment(reading: reading, comment: c)) }
+        Task {
+            // The highlight goes first: a comment is on one the server has.
+            if owner == me { await syncHighlights() }
+            await sendComments()
+        }
+    }
+
+    /// One reaction each: another takes its place, the same again takes it back.
+    func react(_ reading: String, _ owner: String, _ ref: String, _ emoji: String) {
+        if let had = commentsOn(reading, owner, ref).first(where: { $0.by == meId && $0.kind == .reaction }), had.body == emoji {
+            deleteComment(reading, had.id)
+        } else {
+            addComment(reading, owner, ref, emoji, kind: .reaction)
+        }
+    }
+
+    func deleteComment(_ reading: String, _ id: String) {
+        let gone = { [self] in change { $0 = withoutComment($0, reading, id) } }
+        guard isUnsent(id) else {
+            act { [self] in
+                try await ask { try await $0.deleteComment(id) }
+                gone()
+            }
+            return
+        }
+        gone()
+        // It may be on its way already.
+        Task {
+            guard (try? await ask({ try await $0.deleteComment(id) })) != nil else { return }
+            gone()
+        }
+    }
+
+    private func sendComments() async {
+        let before = commentLine
+        let work = Task {
+            await before?.value
+            await sendWaitingComments()
+        }
+        commentLine = work
+        await work.value
+    }
+
+    private func sendWaitingComments() async {
+        var tried = Set<String>()
+        while let w = saved.commentsWaiting?.first(where: { !tried.contains($0.comment.id) }) {
+            let c = w.comment
+            tried.insert(c.id)
+            func drop() { change { $0.commentsWaiting?.removeAll { $0.comment.id == c.id } } }
+            if c.owner == meId, saved.shares?[w.reading]?.sent[c.ref] == nil {
+                // Deleted meanwhile; else it's still to be sent.
+                if let copy = reading(w.reading).flatMap(copyOf), !model.library.annotations.annotations(copy.id).highlights.contains(where: { $0.id == c.ref }) { drop() }
+                continue
+            }
+            do {
+                heard(try await ask { try await $0.addComment(w) })
+                drop()
+            } catch let e as FriendsError {
+                switch e.kind {
+                case .refused:
+                    drop()
+                    Alerts.alert(c.kind == .reaction ? "Your reaction wasn’t sent" : "Your comment wasn’t sent", e.message)
+                case .trouble: break
+                default: return
+                }
+            } catch { return }
         }
     }
 }

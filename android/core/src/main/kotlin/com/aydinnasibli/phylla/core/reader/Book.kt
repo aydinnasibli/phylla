@@ -302,6 +302,16 @@ class BookData(
         return if (total > 0) minOf(1.0, charOffset(pos) / total) else 0.0
     }
 
+    /** `fraction` at once also where the position's chunk isn't loaded: estimated inside it then. */
+    fun roughFraction(pos: Position): Double {
+        val c = chunkOf(pos.b)
+        if (cached(c) != null) return fraction(pos)
+        val start = chunkStart(c)
+        val inside = (pos.b - start).toDouble() / maxOf(1, chunkEnd(c) - start)
+        val total = estimatedChars
+        return if (total > 0) minOf(1.0, ((chunks.getOrNull(c)?.chars ?: 0) + inside * chunkChars(c)) / total) else 0.0
+    }
+
     /** Position at a fraction of the book (progress slider, go to page), down to the character; null if its chunk can't be read. */
     fun positionAt(fraction: Double): Position? {
         val cs = chunks

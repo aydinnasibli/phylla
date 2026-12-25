@@ -50,15 +50,6 @@ import Testing
         #expect(showCode("ABCDE23456") == "ABCDE-23456")
     }
 
-    @Test func keepsALittleTextAroundAPassage() {
-        let text = "It was a bright cold day in April."
-        let p = passageOf("bright cold day", Position(b: 0, o: 9), Position(b: 0, o: 24), at: 0.5) { _ in text }
-        #expect(p == Passage(quote: "bright cold day", before: "It was a ", after: " in April.", at: 0.5))
-        let long = String(repeating: "x", count: 900)
-        let q = passageOf(long, Position(b: 0, o: 0), Position(b: 0, o: 900), at: 0.5) { _ in long }
-        #expect(q.quote.count == 600 && q.after.isEmpty)
-    }
-
     private func mark(_ id: String, _ s: Int, _ e: Int, made: Double, _ color: HighlightColor = .yellow) -> Highlight {
         Highlight(id: id, b: 1, s: s, e: e, color: color, text: "own", note: "private", createdAt: made)
     }
@@ -106,6 +97,7 @@ import Testing
         let old = #"{"details":{"r":{"id":"r","members":[],"notes":[]}},"waiting":[],"copies":{},"reached":{}}"#
         let s = try JSONDecoder().decode(FriendsSaved.self, from: Data(old.utf8))
         #expect(s.shares == nil && s.details["r"]?.highlights == nil)
+        #expect(newComments(s, "r", me: "me").isEmpty && commentsIn(s, "r").isEmpty)
     }
 
     @Test func knowsWhichNotesAreOnThePage() {
@@ -282,6 +274,16 @@ import Testing
         await server.will(200, #"{"id":"r1","members":[],"notes":[],"highlights":[{"id":"h","by":"f","kind":"highlight","body":"pink","quote":"q","at":0.5,"locked":false},{"id":"i","by":"f","kind":"highlight","at":0.9,"locked":true}]}"#)
         let d = try await api().readOn("r1", percent: nil, reached: nil)
         #expect(d.highlights?.map(\.kind) == [.highlight, .highlight] && d.highlights?.first?.body == "pink" && d.highlights?.last?.locked == true)
+    }
+
+    @Test func sendsACommentAndReadsTheComments() async throws {
+        store.value = #"{"access":"a","refresh":"r","expiresAt":9999999}"#
+        await server.will(200, #"{"id":"r1","members":[],"notes":[],"highlights":[{"id":"x","ref":"h","by":"f","kind":"highlight","at":0.5,"locked":false}],"comments":[{"id":"c","by":"m","owner":"f","ref":"h","kind":"reaction","body":"🔥","made":5}]}"#)
+        let c = PhyllaCore.Comment(id: "c", by: "m", owner: "f", ref: "h", kind: .reaction, body: "🔥", made: 5)
+        let d = try await api().addComment(WaitingComment(reading: "r1", comment: c))
+        #expect(await server.all().first!.0 == "rest/v1/rpc/add_comment")
+        #expect(await server.all().first!.1 == #"{"p_body":"🔥","p_highlight":"h","p_id":"c","p_kind":"reaction","p_owner":"f","p_reading":"r1"}"#)
+        #expect(d.comments == [c] && d.highlights?.first?.ref == "h")
     }
 
     @Test func sendsEveryArgumentAlsoTheEmptyOnes() async throws {

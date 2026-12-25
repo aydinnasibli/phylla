@@ -11,14 +11,17 @@ public struct Bookmark: Codable, Sendable, Equatable, Hashable {
     public var snippet: String
     public var chapter: String?
     public var createdAt: Double
+    /// What the reader calls it.
+    public var name: String?
 
-    public init(id: String, b: Int, o: Int, snippet: String, chapter: String? = nil, createdAt: Double) {
+    public init(id: String, b: Int, o: Int, snippet: String, chapter: String? = nil, createdAt: Double, name: String? = nil) {
         self.id = id
         self.b = b
         self.o = o
         self.snippet = snippet
         self.chapter = chapter
         self.createdAt = createdAt
+        self.name = name
     }
 }
 
@@ -199,9 +202,21 @@ public func nowMs() -> Double { (Date().timeIntervalSince1970 * 1000).rounded(.d
         return m
     }
 
-    public func addBookmark(_ bookId: String, b: Int, o: Int, snippet: String, chapter: String? = nil) {
+    @discardableResult
+    public func addBookmark(_ bookId: String, b: Int, o: Int, snippet: String, chapter: String? = nil) -> Bookmark {
         var a = annotations(bookId)
-        a.bookmarks = sortedBookmarks(a.bookmarks + [Bookmark(id: newId(), b: b, o: o, snippet: snippet, chapter: chapter, createdAt: nowMs())])
+        let bm = Bookmark(id: newId(), b: b, o: o, snippet: snippet, chapter: chapter, createdAt: nowMs())
+        a.bookmarks = sortedBookmarks(a.bookmarks + [bm])
+        save(bookId, a)
+        return bm
+    }
+
+    /// Name a bookmark; "" takes the name off.
+    public func nameBookmark(_ bookId: String, _ id: String, _ name: String) {
+        var a = annotations(bookId)
+        guard let i = a.bookmarks.firstIndex(where: { $0.id == id }) else { return }
+        let said = name.trimmingCharacters(in: .whitespacesAndNewlines)
+        a.bookmarks[i].name = said.isEmpty ? nil : said
         save(bookId, a)
     }
 
@@ -224,10 +239,10 @@ public func nowMs() -> Double { (Date().timeIntervalSince1970 * 1000).rounded(.d
         return full
     }
 
-    /// The highlights with a note that highlighting [s, e) of block `b` would
-    /// take over whole (addHighlight), losing their notes: to ask first.
-    public func notedHighlightsTakenOver(_ bookId: String, _ b: Int, _ s: Int, _ e: Int) -> [Highlight] {
-        let noted = annotations(bookId).highlights.filter { $0.b == b && !($0.note?.jsTrimmed.isEmpty ?? true) }
+    /// The highlights with a note (or comments: `isNoted`) that highlighting
+    /// [s, e) of block `b` would take over whole (addHighlight), losing them: to ask first.
+    public func notedHighlightsTakenOver(_ bookId: String, _ b: Int, _ s: Int, _ e: Int, isNoted: (Highlight) -> Bool = hasNote) -> [Highlight] {
+        let noted = annotations(bookId).highlights.filter { $0.b == b && isNoted($0) }
         if noted.isEmpty { return [] }
         // A part left over keeps the highlight's id (and note); a right-hand part split off gets another.
         let kept = Set(cutRange(noted, b, s, e, { "" }).map(\.id))

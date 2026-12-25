@@ -1,6 +1,6 @@
 # Phylla's server
 
-Accounts, friends and reading together, on [Supabase](https://supabase.com). It holds names, who is friends with whom, the titles and progress people choose to share, and notes and highlights in books read together. Never book files. Reading needs none of it: with `shared/assets/server.json` left empty, the apps hide the friends features.
+Accounts, friends and reading together, on [Supabase](https://supabase.com). It holds names, who is friends with whom, the titles and progress people choose to share, and highlights in books read together with the comments on them (and notes left there by earlier versions of the apps). Never book files. Reading needs none of it: with `shared/assets/server.json` left empty, the apps hide the friends features.
 
 ## Setting it up
 
@@ -21,7 +21,8 @@ Accounts, friends and reading together, on [Supabase](https://supabase.com). It 
 - Two functions are open before signing in: whether a username is free, and `sign_in_email`, which tells a username's email only to someone with its password, and stops after 10 wrong tries in 15 minutes.
 - Each function works out what the person asking may see. Friends see a shelf only while its owner shares it.
 - A note or highlight further on than you have read is sent without its text or passage, so nothing on the phone can spoil it.
-- Highlights leave the phone only for books read together, only ones made since joining, and only while their owner shares them there. Notes added to a highlight are never sent.
+- Highlights leave the phone only for books read together, only ones made since joining, and only while their owner shares them there. A highlight’s own note (“Only you see this”) is never sent.
+- A comment or reaction is only for a highlight its writer can see, and is shown to the others once they have read that far. It goes with the highlight: deleted when that is, when its owner stops sharing, and when its writer leaves the reading.
 - Someone unfriended or blocked is out of the books you started, and the other way round. A block hides each from the other everywhere.
 - Deleting the account deletes everything under it.
 

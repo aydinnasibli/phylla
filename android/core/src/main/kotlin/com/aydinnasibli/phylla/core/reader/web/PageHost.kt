@@ -87,7 +87,7 @@ class DrawnMap(private val book: BookData, private val settings: ReaderSettings,
                 val ms = marksFor(b)
                 if (ms.isNullOrEmpty()) continue
                 val d = drawnOf(b) ?: continue
-                for (m in ms) out.add(PageMark(b, toDrawn(d, m.s), toDrawn(d, m.e), m.color))
+                for (m in ms) out.add(PageMark(b, toDrawn(d, m.s), toDrawn(d, m.e), m.color, m.id, m.line, m.badge))
             }
         }
         return out

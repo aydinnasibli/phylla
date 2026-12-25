@@ -35,6 +35,9 @@ import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.foundation.layout.size
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.toArgb
@@ -50,14 +53,14 @@ import androidx.compose.ui.unit.sp
 import androidx.compose.ui.viewinterop.AndroidView
 import com.aydinnasibli.phylla.core.library.ReadMode
 import com.aydinnasibli.phylla.core.library.ReaderSettings
-import com.aydinnasibli.phylla.core.library.Theme
 import com.aydinnasibli.phylla.core.reader.BookData
 import com.aydinnasibli.phylla.core.reader.jsToFixed
 import com.aydinnasibli.phylla.core.reader.web.FOOTER
 import com.aydinnasibli.phylla.core.reader.web.HEADER
 import com.aydinnasibli.phylla.core.reader.web.META_SCALE
 import com.aydinnasibli.phylla.core.reader.web.toolBar
-import com.aydinnasibli.phylla.ui.Icon
+import com.aydinnasibli.phylla.ui.RIBBON_RED
+import com.aydinnasibli.phylla.ui.RibbonShape
 import com.aydinnasibli.phylla.ui.Tap
 import com.aydinnasibli.phylla.ui.hexColor
 import kotlinx.coroutines.delay
@@ -110,12 +113,13 @@ fun liveArea(width: Dp, height: Dp): Area {
  * insets; laying the book out again for that would move the text and change
  * the page numbers. So a change of width (rotation, split screen, a fold) is
  * taken at once, any other only once it has held for a moment with the bars
- * hidden (longer just after they went: their insets go in steps).
+ * hidden (longer just after they went: their insets go in steps). A sheet
+ * counts as the menu does: its keyboard brings the navigation bar with it.
  * `settled`: the area has held since the reader opened. `steady`: nothing is
  * still settling (the insets that come a moment after a rotation).
  */
 @Composable
-fun rememberReadingArea(barsShown: Boolean, now: Area): ReadingArea {
+fun rememberReadingArea(barsMayShow: Boolean, now: Area): ReadingArea {
     val s = remember { AreaState(now) }
     val latest = remember { arrayOf(now) }
     latest[0] = now
@@ -127,17 +131,17 @@ fun rememberReadingArea(barsShown: Boolean, now: Area): ReadingArea {
     }
     val area = s.area
     val changed = !across && (now.height != area.height || now.top != area.top || now.bottom != area.bottom || now.left != area.left || now.right != area.right)
-    LaunchedEffect(barsShown, changed, s.settled, s.turning, now.height, now.top, now.bottom, now.left, now.right) {
+    LaunchedEffect(barsMayShow, changed, s.settled, s.turning, now.height, now.top, now.bottom, now.left, now.right) {
         val was = s.barsWere
-        if (was == true && !barsShown) s.barsGone = SystemClock.uptimeMillis()
-        s.barsWere = barsShown
-        if (barsShown || (s.settled && !changed && !s.turning)) return@LaunchedEffect
+        if (was == true && !barsMayShow) s.barsGone = SystemClock.uptimeMillis()
+        s.barsWere = barsMayShow
+        if (barsMayShow || (s.settled && !changed && !s.turning)) return@LaunchedEffect
         delay(maxOf(SETTLE_MS, s.barsGone + BARS_GONE_MS - SystemClock.uptimeMillis()))
         s.area = latest[0]
         s.settled = true
         s.turning = false
     }
-    return ReadingArea(area, s.settled, s.settled && !s.turning && !(changed && !barsShown))
+    return ReadingArea(area, s.settled, s.settled && !s.turning && !(changed && !barsMayShow))
 }
 
 private fun isWide(w: Float, h: Float) = w > h
@@ -192,7 +196,7 @@ fun WebReader(
     Box(Modifier.fillMaxSize().background(bg)) {
         Column(Modifier.fillMaxSize()) {
             Spacer(Modifier.height(if (page) area.top.dp else below.dp))
-            PageHeader(page, frame.left.toFloat(), frame.right.toFloat(), settings, side, meta, chapter ?: title, bookmarked, theme)
+            PageHeader(page, frame.left.toFloat(), frame.right.toFloat(), settings, side, meta, chapter ?: title)
             Box(if (page) Modifier.fillMaxWidth().height(frame.height.toFloat().dp) else Modifier.fillMaxWidth().weight(1f)) {
                 WebHost(ctl, bookDir, bg.toArgb(), page)
                 val broken = ctl.broken
@@ -213,6 +217,18 @@ fun WebReader(
             Spacer(Modifier.height(if (page) area.bottom.dp else 0.dp))
         }
         if (!page) ScrollStrip(area, bg, muted, settings, "$pct%${if (book.complete) "" else " · $preparing"}${if (footerRight.isNotEmpty()) " · $footerRight" else ""}")
+        // A ribbon hanging from the top of a bookmarked page. Scrolling, text goes under it: it stays in the margin then.
+        if (bookmarked && !props.marking) {
+            val wide = if (page) 18.0 else (settings.margin - 6).coerceIn(5.0, 14.0)
+            Box(
+                Modifier
+                    .align(Alignment.TopEnd)
+                    .padding(end = (area.right + if (page) 12 else 3).dp)
+                    .size(wide.dp, (area.top + HEADER.toFloat() - 4).dp)
+                    .background(RIBBON_RED, RibbonShape)
+                    .semantics { contentDescription = "Bookmarked page" },
+            )
+        }
         // The page's colour until the text is drawn for this size (taps wait too). Not over a message.
         if (covered && ctl.broken == null && !waitingForPlace) {
             Box(Modifier.fillMaxSize().background(bg).then(Modifier.blockTouches()))
@@ -256,8 +272,6 @@ private fun PageHeader(
     side: Dp,
     meta: TextStyle,
     title: String,
-    bookmarked: Boolean,
-    theme: Theme,
 ) {
     if (!shown) return
     // Clock, chapter, battery; the right edge is kept clear for the bookmark ribbon.
@@ -276,7 +290,6 @@ private fun PageHeader(
                 }
             }
         }
-        if (bookmarked) Icon("bookmark", 20.dp, hexColor(theme.accent), Modifier.align(Alignment.TopEnd).offset(x = (-10).dp, y = 2.dp))
     }
 }
 

@@ -55,6 +55,8 @@ public struct ReaderInfo {
     /// The page the slider at `f` stands for (nil without page numbers).
     public var sliderPage: ((Double) -> Int)?
     public var pageLabel: ((Double) -> String)?
+    /// The page a place `f` of the way through the book is on; `end`: where the text after what's shown starts.
+    public var pageOf: ((_ at: Position, _ f: Double, _ end: Position?) -> Int)?
     public var chromeInfo: String
     /// While the slider is dragged: the chapter and pages left where it would go.
     public var dragChapter: (Double) -> String?
@@ -82,6 +84,14 @@ public func readerInfo(_ book: BookData, _ pos: Position, _ pageInfo: PageInfo?,
     }
     let sliderPage: ((Double) -> Int)? = pageInfo.map { info in { f in min(info.numbers.ready, pageAtFraction(f, fraction, info.page, info.total)) } }
     let pageLabel: ((Double) -> String)? = pageInfo.map { info in { f in "Page \(sliderPage!(f)) of \(info.approx ? "~" : "")\(info.total)" } }
+    let pageOf: ((Position, Double, Position?) -> Int)? = pageInfo.map { info in
+        { at, f, end in
+            let c = book.chunkOf(at.b)
+            let chars = Double(book.chunkChars(c))
+            let start = Double(c >= 0 && c < book.chunks.count ? book.charsAt(c) : 0)
+            return pageBeside(info.numbers.at(c, chars > 0 ? (f * book.estimatedChars - start) / chars : 0), at: at, pos, end, info.page, info.last)
+        }
+    }
     func infoAt(_ pagesLeft: Int?) -> String {
         if !book.complete { return "Preparing book \(Int(jsRound(book.progress * 100)))%" }
         if let p = pagesLeft, p != 0 { return "\(p) \(p == 1 ? "page" : "pages") left in chapter · \(formatMinutes(bookLeft)) left" }
@@ -100,6 +110,6 @@ public func readerInfo(_ book: BookData, _ pos: Position, _ pageInfo: PageInfo?,
         }
     }
     return ReaderInfo(
-        prevChapter: prevChapter, nextChapter: nextChapter, footerRight: footerRight, fraction: fraction, sliderPage: sliderPage, pageLabel: pageLabel,
+        prevChapter: prevChapter, nextChapter: nextChapter, footerRight: footerRight, fraction: fraction, sliderPage: sliderPage, pageLabel: pageLabel, pageOf: pageOf,
         chromeInfo: chromeInfo, dragChapter: dragChapter, dragInfo: dragInfo, backLabel: backLabel)
 }

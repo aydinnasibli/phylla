@@ -95,7 +95,7 @@ final class DrawnMap {
             while b < end {
                 defer { b += 1 }
                 guard let ms = marksFor(b), !ms.isEmpty, let d = drawnOf(b) else { continue }
-                for m in ms { out.append(PageMark(b: b, s: toDrawn(d, m.s), e: toDrawn(d, m.e), color: m.color)) }
+                for m in ms { out.append(PageMark(b: b, s: toDrawn(d, m.s), e: toDrawn(d, m.e), color: m.color, id: m.id, line: m.line, badge: m.badge)) }
             }
         }
         return out

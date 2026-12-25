@@ -22,6 +22,7 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Text
@@ -53,9 +54,13 @@ import androidx.compose.ui.unit.sp
 import com.aydinnasibli.phylla.PhyllaApp
 import com.aydinnasibli.phylla.cards.LineButton
 import com.aydinnasibli.phylla.cards.WideButton
+import com.aydinnasibli.phylla.core.engine.Manifest
 import com.aydinnasibli.phylla.core.library.BookEntry
+import com.aydinnasibli.phylla.core.library.Highlight
+import com.aydinnasibli.phylla.core.library.HighlightColor
 import com.aydinnasibli.phylla.core.library.isFinished
 import com.aydinnasibli.phylla.core.library.stableHash
+import com.aydinnasibli.phylla.core.reader.roughFraction
 import com.aydinnasibli.phylla.core.social.Friend
 import com.aydinnasibli.phylla.core.social.FriendShelf
 import com.aydinnasibli.phylla.core.social.FriendsError
@@ -67,6 +72,7 @@ import com.aydinnasibli.phylla.core.social.Reading
 import com.aydinnasibli.phylla.core.social.ReadingNote
 import com.aydinnasibli.phylla.core.social.SharedBook
 import com.aydinnasibli.phylla.core.social.findCopy
+import com.aydinnasibli.phylla.core.social.isShared
 import com.aydinnasibli.phylla.library.inBackground
 import com.aydinnasibli.phylla.looking.SmallHeading
 import com.aydinnasibli.phylla.nav.Nav
@@ -93,6 +99,8 @@ import com.aydinnasibli.phylla.ui.rememberStore
 import com.aydinnasibli.phylla.ui.tap
 import kotlin.math.max
 import kotlin.math.min
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 
 @Composable
 private fun Page(title: String, right: @Composable RowScope.() -> Unit = {}, foot: (@Composable () -> Unit)? = null, list: LazyListScope.() -> Unit) {
@@ -191,6 +199,12 @@ fun TogetherScreen(id: String) {
     val joined = r?.joined == true
     LaunchedEffect(id, joined) { if (joined) Friends.lookAt(id) }
     val copy = r?.let { Friends.copyOf(it, books) }
+    val highlights = rememberStore(lib.annotations, copy?.id) { copy?.let { lib.annotations.get(it.id).highlights } ?: emptyList() }
+    var manifest by remember(copy?.id) { mutableStateOf<Manifest?>(null) }
+    LaunchedEffect(copy?.id) { manifest = copy?.let { withContext(Dispatchers.IO) { lib.library.loadManifest(it.id) } } }
+    var thread by remember { mutableStateOf<Thread?>(null) }
+    val m = manifest
+    val stops = if (r == null) emptyList() else stopsOf(r, if (joined && m != null) highlights.filter { isShared(Friends.saved, id, it) }.map { it to roughFraction(m, it.b) } else emptyList())
     val foot: (@Composable () -> Unit)? = if (joined && copy != null) {
         { WideButton(if ((copy.percent ?: 0.0) > 0 && !isFinished(copy)) "Continue" else "Open book", c) { Nav.openReader(copy.id) } }
     } else {
@@ -217,7 +231,7 @@ fun TogetherScreen(id: String) {
             }
             if (!joined) {
                 Text(
-                    "${Friends.nameOf(r.by)} wants to read this with you. If you join, everyone here sees how far you are in this book, your highlights in it, and the notes you leave for them.",
+                    "${Friends.nameOf(r.by)} wants to read this with you. If you join, everyone here sees how far you are in this book, and your highlights in it, and you can all comment on them.",
                     color = c.text, fontSize = 18.sp, lineHeight = 25.sp,
                 )
                 WideButton("Join", c, Modifier.padding(top = 20.dp)) { Friends.answerReading(id, true) }
@@ -239,60 +253,102 @@ fun TogetherScreen(id: String) {
                 Card(c, Modifier.padding(bottom = 28.dp)) {
                     SwitchRow(
                         "Share my highlights",
-                        if (shares) "The others see highlights you make in this book once they get that far. Notes you add to them stay private." else "Turn this on and the others see the highlights you make from then on.",
+                        if (shares) "${others(r)} each one after reaching that page. You can ${if (r.members.size > 2) "all" else "both"} comment." else "Turn this on and ${if (r.members.size == 2) withWhom(r) else "the others"} can see and comment on the highlights you make from then on.",
                         shares, c,
-                    ) { Friends.shareHighlights(id, it) }
+                    ) { on -> if (on) Friends.shareHighlights(id, true) else stopSharing(id) }
                 }
             }
-            TheLine(r, c)
-            if (joined && Friends.notesOf(id).isEmpty()) {
+        }
+        itemsIndexed(stops, key = { _, s -> s.key }) { i, s ->
+            // The book as a line down the page: everyone where they are, and what was highlighted where it is.
+            Box(
+                Modifier.fillMaxWidth().drawBehind {
+                    val top = if (i == 0) END_OF_LINE.toPx() else 0f
+                    val bottom = if (i == stops.size - 1) minOf(END_OF_LINE.toPx(), size.height) else size.height
+                    if (bottom > top) drawRect(c.board, Offset(14.dp.toPx(), top), Size(12.dp.toPx(), bottom - top))
+                }.padding(bottom = 18.dp),
+            ) {
+                when (s) {
+                    is Stop.Person -> PersonStop(s.m, c)
+                    is Stop.Left -> if (s.n.kind == HIGHLIGHT) {
+                        val t = s.n.ref?.let { Thread(id, s.n.by, it) }
+                        SharedHighlightCard(t, s.n.by, s.n.quote, HighlightColor.of(s.n.body) ?: HighlightColor.YELLOW, percentText(s.n.at), c, ON_LINE) { if (t != null) thread = t else noteMenu(id, s.n) }
+                    } else {
+                        Sticky(id, s.n)
+                    }
+                    is Stop.Own -> Friends.meId?.let { me ->
+                        val t = Thread(id, me, s.h.id)
+                        SharedHighlightCard(t, me, s.h.text, s.h.color, percentText(s.at), c, ON_LINE) { thread = t }
+                    }
+                    is Stop.Locked -> LockedStop(s, c)
+                }
+            }
+        }
+        if (joined && stops.all { it is Stop.Person }) {
+            item {
                 Text(
-                    "Select some text while reading and tap Share to leave a note or a reaction for the others.",
-                    color = c.secondary, fontSize = 17.sp, lineHeight = 23.sp, modifier = Modifier.padding(top = 20.dp),
+                    "Highlights show up here, ready to be commented on.",
+                    color = c.secondary, fontSize = 17.sp, lineHeight = 23.sp, modifier = Modifier.padding(top = 2.dp),
                 )
             }
         }
     }
+    ThreadSheet(thread, copy?.id, c, { thread = null }, copy?.let { book ->
+        { t ->
+            // A friend's place is only known to the reader, which finds it in this copy.
+            highlights.firstOrNull { t.owner == Friends.meId && it.id == t.ref }.let { h -> Nav.openReader(book.id, h?.b, h?.s) }
+        }
+    })
+}
+
+private val END_OF_LINE = 20.dp
+private val ON_LINE = Modifier.padding(start = 56.dp).widthIn(max = 420.dp)
+
+/** "Mia sees", "The others see". */
+private fun others(r: Reading) = if (r.members.size == 2) "${withWhom(r)} sees" else "The others see"
+
+private fun stopSharing(reading: String) {
+    val me = Friends.meId
+    if (Friends.commentsIn(reading).none { it.owner == me }) return Friends.shareHighlights(reading, false)
+    Alerts.alert(
+        "Stop sharing your highlights?",
+        "The comments on them are deleted. Your highlights and your own notes stay.",
+        listOf(AlertButton("Cancel", ButtonStyle.CANCEL), AlertButton("Stop sharing", ButtonStyle.DESTRUCTIVE) { Friends.shareHighlights(reading, false) }),
+    )
 }
 
 /** What's on the line down a book read together. */
 private sealed interface Stop {
-    data class Person(val m: Member) : Stop
-    data class Left(val n: ReadingNote) : Stop
+    val key: String
+
+    data class Person(val m: Member) : Stop {
+        override val key get() = "p:${m.id}"
+    }
+    data class Left(val n: ReadingNote) : Stop {
+        override val key get() = "n:${n.id}"
+    }
+
+    /** One's own highlight, that the others see. */
+    data class Own(val h: Highlight, val at: Double) : Stop {
+        override val key get() = "h:${h.id}"
+    }
 
     /** Notes and highlights still ahead, next to each other. */
-    data class Locked(val notes: List<ReadingNote>) : Stop
+    data class Locked(val notes: List<ReadingNote>) : Stop {
+        override val key get() = "l:${notes[0].id}"
+    }
 }
 
-private fun stopsOf(r: Reading): List<Stop> {
+private fun stopsOf(r: Reading, own: List<Pair<Highlight, Double>>): List<Stop> {
     val people = r.members.filter { it.joined || !r.joined }.map { Triple(it.percent, 0, Stop.Person(it) as Stop) }
     val notes = (if (r.joined) Friends.passagesOf(r.id) else emptyList()).map { Triple(it.at, 1, if (it.locked) Stop.Locked(listOf(it)) else Stop.Left(it)) }
+    val mine = own.map { (h, at) -> Triple(at, 1, Stop.Own(h, at)) }
     val out = ArrayList<Stop>()
-    for ((_, _, s) in (people + notes).sortedWith(compareBy({ it.first }, { it.second }))) {
+    for ((_, _, s) in (people + notes + mine).sortedWith(compareBy({ it.first }, { it.second }))) {
         val last = out.lastOrNull()
         if (s is Stop.Locked && last is Stop.Locked) out[out.size - 1] = Stop.Locked(last.notes + s.notes) else out.add(s)
     }
     return if (r.joined) out + r.members.filter { !it.joined }.map { Stop.Person(it) } else out
-}
-
-/** The book as a line down the page: everyone where they are, and the notes where they were left. */
-@Composable
-private fun TheLine(r: Reading, c: AppColors) {
-    Column(
-        Modifier.fillMaxWidth().drawBehind {
-            val pad = 18.dp.toPx()
-            if (size.height > 2 * pad) drawRect(c.board, Offset(14.dp.toPx(), pad), Size(12.dp.toPx(), size.height - 2 * pad))
-        },
-        verticalArrangement = Arrangement.spacedBy(18.dp),
-    ) {
-        for (s in stopsOf(r)) {
-            when (s) {
-                is Stop.Person -> PersonStop(s.m, c)
-                is Stop.Left -> if (s.n.kind == HIGHLIGHT) HighlightStop(r.id, s.n, c) else Sticky(r.id, s.n)
-                is Stop.Locked -> LockedStop(s, c)
-            }
-        }
-    }
 }
 
 @Composable
@@ -322,17 +378,6 @@ private fun Sticky(reading: String, n: ReadingNote) {
             Text("${Friends.nameOf(n.by)}, ${if (waiting) "not sent yet" else percentText(n.at)}", color = STICKY_INK, fontSize = 15.sp)
         }
         Tap({ noteMenu(reading, n) }, Modifier.size(44.dp), label = "More") { Icon("ellipsis-horizontal", 18.dp, STICKY_INK) }
-    }
-}
-
-@Composable
-private fun HighlightStop(reading: String, n: ReadingNote, c: AppColors) {
-    Row(Modifier.padding(start = 64.dp).widthIn(max = 420.dp).fillMaxWidth(), verticalAlignment = Alignment.Top) {
-        Column(Modifier.weight(1f).semantics(mergeDescendants = true) {}, verticalArrangement = Arrangement.spacedBy(6.dp)) {
-            HighlightedText(n, c)
-            Text("${Friends.nameOf(n.by)}, ${percentText(n.at)}", color = c.secondary, fontSize = 15.sp, modifier = Modifier.padding(start = 14.dp))
-        }
-        Tap({ noteMenu(reading, n) }, Modifier.size(44.dp), label = "More") { Icon("ellipsis-horizontal", 18.dp, c.secondary) }
     }
 }
 
@@ -373,7 +418,7 @@ private fun togetherMenu(r: Reading, books: List<BookEntry>) {
             Action(if (started) "Stop reading together" else "Leave", "log-out-outline", destructive = true) {
                 Alerts.alert(
                     if (started) "Stop reading together?" else "Leave?",
-                    if (started) "It ends for everyone, and all the notes on it are deleted. Everyone’s book stays." else "The notes you left here are deleted. Your book stays.",
+                    if (started) "It ends for everyone, and all the notes and comments are deleted. Everyone’s book stays." else "Your comments here, and the ones on your highlights, are deleted. Your book stays.",
                     listOf(
                         AlertButton("Cancel", ButtonStyle.CANCEL),
                         AlertButton(if (started) "Stop" else "Leave", ButtonStyle.DESTRUCTIVE) { Friends.answerReading(r.id, false) { if (Nav.top == Route.Together(r.id)) Nav.back() } },

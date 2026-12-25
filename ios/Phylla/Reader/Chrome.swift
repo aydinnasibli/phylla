@@ -1,10 +1,13 @@
 import PhyllaCore
 import SwiftUI
+import UIKit
 
 // The bars shown over the page when you tap the middle of the screen.
 
 /// The least a button is to the finger, both ways.
 let TARGET: CGFloat = 44
+/// A drag of the slider stops at a note or bookmark this close to the finger.
+private let SNAP: CGFloat = 10
 
 /// A text size that grows with the phone's text size only up to `max` times.
 func cappedSize(_ size: CGFloat, _ max: CGFloat) -> CGFloat { min(size * max, UIFontMetrics.default.scaledValue(for: size)) }
@@ -36,9 +39,12 @@ struct ChromeActions {
     var onSearch: () -> Void
     var onBookmark: () -> Void
     var onContents: () -> Void
+    var onNotes: () -> Void
     var onDisplay: () -> Void
     var onHighlight: () -> Void
     var onSeek: (Double) -> Void
+    /// The slider was let go at a note or bookmark.
+    var onStop: (SliderStop) -> Void
     var onGoTo: () -> Void
     /// Previous / next chapter; nil when there is none that way.
     var onPrevChapter: (() -> Void)?
@@ -57,9 +63,17 @@ struct ChromeBars: View {
     let infoAt: (Double) -> String
     let pageLabel: ((Double) -> String)?
     let bookmarked: Bool
+    /// Notes and bookmarks, on the slider.
+    let stops: [SliderStop]
+    /// How many highlights, notes and bookmarks there are.
+    let kept: Int
+    /// Names the bookmark just added; nil: none was.
+    let onName: (() -> Void)?
     let autoLabel: String
     let a: ChromeActions
     @State private var drag: Double?
+    @State private var stopped: SliderStop?
+    @State private var width: CGFloat = 0
     @Environment(\.accessibilityReduceMotion) private var still
 
     var body: some View {
@@ -91,6 +105,15 @@ struct ChromeBars: View {
                 .transition(still ? .opacity : .move(edge: .top).combined(with: .opacity))
             }
             Spacer(minLength: 0).allowsHitTesting(false)
+            if visible, let onName {
+                Button(action: onName) {
+                    Label("Bookmarked · Add a name", systemImage: "bookmark.fill").font(.app(15, .semibold)).foregroundStyle(t.chrome).lineLimit(1)
+                        .padding(.horizontal, 18).frame(minHeight: TARGET).background(t.text, in: Capsule())
+                }
+                .buttonStyle(CardPress())
+                .padding(.bottom, 12)
+                .transition(.opacity)
+            }
             if visible {
                 VStack(spacing: 0) {
                     HStack(spacing: 8) {
@@ -99,14 +122,18 @@ struct ChromeBars: View {
                             .frame(maxWidth: .infinity)
                         chapterButton("forward.end", "Next chapter", a.onNextChapter)
                     }
+                    if !stops.isEmpty { SliderStops(stops: stops, dark: t.dark).padding(.top, 2) }
                     Slider(
-                        value: Binding(get: { drag ?? fraction }, set: { drag = $0 }), in: 0...1,
+                        value: Binding(get: { drag ?? fraction }, set: slide), in: 0...1,
                         onEditingChanged: { editing in
-                            if !editing, let d = drag { a.onSeek(d) }
+                            if editing { return }
+                            if let stopped { a.onStop(stopped) } else if let d = drag { a.onSeek(d) }
+                            stopped = nil
                         }
                     )
                     .tint(t.accent)
                     .frame(height: 40)
+                    .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { width = $0 }
                     .accessibilityLabel("Place in book")
                     ViewThatFits(in: .horizontal) {
                         HStack(spacing: 12) {
@@ -122,6 +149,7 @@ struct ChromeBars: View {
                     HStack(spacing: 0) {
                         tool("list.bullet", "Contents", labelSize, t.text, a.onContents)
                         tool("magnifyingglass", "Search", labelSize, t.text, a.onSearch)
+                        tool("note.text", "Notes", labelSize, t.text, a.onNotes, badge: kept > 99 ? "99+" : kept > 0 ? "\(kept)" : nil)
                         tool(bookmarked ? "bookmark.fill" : "bookmark", "Bookmark", labelSize, bookmarked ? t.accent : t.text, a.onBookmark)
                         tool("highlighter", "Highlight", labelSize, t.text, a.onHighlight)
                         tool("textformat.size", "Display", labelSize, t.text, a.onDisplay)
@@ -142,8 +170,17 @@ struct ChromeBars: View {
             }
         }
         .animation(.easeOut(duration: visible ? 0.16 : 0.12), value: visible)
+        .animation(.easeOut(duration: 0.16), value: onName != nil)
         .onChange(of: fraction) { drag = nil }
         .onChange(of: visible) { drag = nil }
+    }
+
+    /// The slider moved: near a note or bookmark, it stops at it.
+    private func slide(_ f: Double) {
+        let stop = width > 0 ? stopAt(stops, f, within: SNAP / width) : nil
+        if let stop, stop != stopped { Haptics.select() }
+        stopped = stop
+        drag = stop?.f ?? f
     }
 
     private func goTo(_ shown: Double, _ size: CGFloat) -> some View {
@@ -172,17 +209,57 @@ struct ChromeBars: View {
             .accessibilityLabel(label)
     }
 
-    private func tool(_ icon: String, _ label: String, _ size: CGFloat, _ color: Color, _ action: @escaping () -> Void) -> some View {
+    private func tool(_ icon: String, _ label: String, _ size: CGFloat, _ color: Color, _ action: @escaping () -> Void, badge: String? = nil) -> some View {
         Button(action: action) {
             VStack(spacing: 3) {
                 Image(systemName: icon).font(.system(size: 20)).frame(height: 24)
-                Text(label).font(.app(size)).lineLimit(1)
+                    .overlay(alignment: .topTrailing) {
+                        if let badge {
+                            Text(badge).font(.app(11, .bold)).foregroundStyle(t.chrome).fixedSize()
+                                .padding(.horizontal, 4).frame(minWidth: 16, minHeight: 16).background(color, in: Capsule())
+                                .alignmentGuide(.trailing) { $0[HorizontalAlignment.leading] + 7 }.offset(y: -5)
+                        }
+                    }
+                Text(label).font(.app(size)).lineLimit(1).minimumScaleFactor(0.8)
             }
             .foregroundStyle(color)
-            .frame(minWidth: 58, maxWidth: .infinity)
+            .frame(maxWidth: .infinity, minHeight: TARGET)
             .padding(.vertical, 2)
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
+        .accessibilityLabel(badge.map { "\(label), \($0)" } ?? label)
+    }
+}
+
+/// Over the slider: a dot for each note, in its highlight's colour, and a ribbon for each bookmark.
+private struct SliderStops: View {
+    let stops: [SliderStop]
+    let dark: Bool
+
+    var body: some View {
+        Canvas { g, size in
+            let ends = Self.ends(size.width)
+            for s in stops {
+                let x = ends.0 + s.f * (ends.1 - ends.0)
+                if let color = s.color {
+                    let dot = CGRect(x: x - 3.75, y: size.height - 8.75, width: 7.5, height: 7.5)
+                    g.fill(Path(ellipseIn: dot), with: .color(highlightSwiftColor(color, dark: dark)))
+                    g.stroke(Path(ellipseIn: dot), with: .color(Color(hex: highlightLine(color, dark: dark))), lineWidth: 1.5)
+                } else {
+                    g.fill(RibbonShape().path(in: CGRect(x: x - 4, y: 0, width: 8, height: size.height)), with: .color(RIBBON_RED))
+                }
+            }
+        }
+        .frame(height: 13)
+        .accessibilityHidden(true)
+    }
+
+    /// Where the slider's thumb is at the start and the end of the book.
+    private static func ends(_ width: CGFloat) -> (CGFloat, CGFloat) {
+        let slider = UISlider(frame: CGRect(x: 0, y: 0, width: width, height: 40))
+        let track = slider.trackRect(forBounds: slider.bounds)
+        func at(_ value: Float) -> CGFloat { slider.thumbRect(forBounds: slider.bounds, trackRect: track, value: value).midX }
+        return (at(0), at(1))
     }
 }

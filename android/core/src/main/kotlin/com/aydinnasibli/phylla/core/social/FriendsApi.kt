@@ -425,6 +425,20 @@ class FriendsApi(
         call("delete_note") { put("p_id", id) }
     }
 
+    fun addComment(w: WaitingComment): ReadingDetail = call("add_comment") {
+        put("p_id", w.comment.id)
+        put("p_reading", w.reading)
+        put("p_owner", w.comment.owner)
+        put("p_highlight", w.comment.ref)
+        put("p_kind", w.comment.kind)
+        put("p_body", w.comment.body)
+    }.read(ReadingDetail.serializer())
+
+    fun deleteComment(id: String) {
+        call("delete_comment") { put("p_id", id) }
+    }
+
+    /** `note`: a note's or comment's id, to report that one. */
     fun report(user: String, note: String?, reason: String) {
         call("report") {
             put("p_user", user)

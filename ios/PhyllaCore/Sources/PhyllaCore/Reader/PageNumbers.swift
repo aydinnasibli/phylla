@@ -171,6 +171,16 @@ public struct PageNumbers: Sendable {
     }
 }
 
+/// The page a place is on, told from its estimate `n` (PageNumbers.at) and
+/// from the pages shown, `page` to `last`, which hold `pos` up to `end` (nil:
+/// to the end of the book). What's on them is on them, whatever the estimate.
+public func pageBeside(_ n: Int, at: Position, _ pos: Position, _ end: Position?, _ page: Int, _ last: Int) -> Int {
+    func before(_ p: Position, _ q: Position) -> Bool { (p.b, p.o) < (q.b, q.o) }
+    if before(at, pos) { return min(n, page) }
+    if end.map({ before(at, $0) }) ?? true { return max(page, min(n, last)) }
+    return max(n, last)
+}
+
 /// The page at `f` (0..1) along the book, for the slider: the page shown at
 /// `here`, the first and last at the ends, pages spread evenly in between.
 public func pageAtFraction(_ f: Double, _ here: Double, _ page: Int, _ total: Int) -> Int {

@@ -7,20 +7,25 @@ import UIKit
 // ReaderSession: the book, the place read, auto reading, the Display panel's
 // draft and the highlight tool.
 
-private enum SheetKind { case nav, search, display, goTo }
+private enum SheetKind { case nav, search, notes, display, goTo }
+
+/// How long the offer to name a new bookmark stays.
+private let NAME_MS = 6000
 
 /// What's presented as a system sheet over the page (one at a time).
 private enum Presented: Identifiable, Equatable {
-    case nav, search, goTo, note(String), lookup, together, passage
+    case nav, search, notes, goTo, note(String), lookup, together, thread(HighlightThread), card(String)
     var id: String {
         switch self {
         case .nav: "nav"
         case .search: "search"
+        case .notes: "notes"
         case .goTo: "goTo"
         case .note(let t): "note|\(t)"
         case .lookup: "lookup"
         case .together: "together"
-        case .passage: "passage"
+        case .thread(let t): "thread|\(t.reading)|\(t.owner)|\(t.ref)"
+        case .card(let h): "card|\(h)"
         }
     }
 }
@@ -126,7 +131,6 @@ private struct ErrorScreen: View {
 private struct ReaderView: View {
     let session: ReaderSession
     let systemDark: Bool
-    @Environment(\.scenePhase) private var phase
     @State private var reading = ReadingArea(Area(width: 0, height: 0, top: 0, bottom: 0, left: 0, right: 0))
     @State private var insets = UIEdgeInsets.zero
     @State private var guessed: String?
@@ -139,12 +143,16 @@ private struct ReaderView: View {
     @State private var selEnds: (Caret, Caret)?
     @State private var lookup: LookupRequest?
     @State private var tickedFor = ""
-    @State private var editing: EditingNote?
     /// Reading together: its sheet, for all the notes or only the page's.
     @State private var togetherOpen = false
     @State private var pageNotes: Set<String>?
-    @State private var passage: Passage?
-    @State private var passageQuote = ""
+    /// The highlight open: what's said on it, or (not shared) its card.
+    @State private var thread: HighlightThread?
+    @State private var card: String?
+    /// The bookmark just added, to give a name to.
+    @State private var added: Bookmark?
+    /// Exactly how far in each thing kept is, for the list it was worked out for.
+    @State private var exact: (kept: [Kept], at: [String: Double]) = ([], [:])
     @State private var together: TogetherInBook
     private let model = AppModel.shared
 
@@ -212,13 +220,13 @@ private struct ReaderView: View {
             guessed = await guessLanguage()
             guessedYet = true
         }
-        .onChange(of: phase) { _, p in
-            // The app left the front (the app switcher can end it from there) or came back: the place
-            // is saved, and time away isn't reading.
-            place.setActive(p == .active)
-            session.listener.setActive(p == .active)
-            if p == .background { together.tell() }
+        // Not scenePhase: it never changes in a screen UIKit presents (ReaderCover).
+        .onReceive(NotificationCenter.default.publisher(for: UIApplication.willResignActiveNotification)) { _ in inFront(false) }
+        .onReceive(NotificationCenter.default.publisher(for: UIApplication.didBecomeActiveNotification)) { _ in
+            inFront(true)
+            together.tell()
         }
+        .onReceive(NotificationCenter.default.publisher(for: UIApplication.didEnterBackgroundNotification)) { _ in together.tell() }
         .onChange(of: place.jump.key) { sel = nil }
         .onChange(of: sel) { _, s in
             if s == nil {
@@ -231,6 +239,13 @@ private struct ReaderView: View {
             guard let c = place.backNeedsChunk else { return }
             if (try? book.loadChunk(c)) != nil { place.backChunkLoaded() }
         }
+    }
+
+    /// The app left the front (the app switcher can end it from there) or came back: the place is saved,
+    /// and time away isn't reading.
+    private func inFront(_ on: Bool) {
+        place.setActive(on)
+        session.listener.setActive(on)
     }
 
     /// Told from the text, for a book converted before languages were worked out (hyphenation depends on it).
@@ -269,7 +284,7 @@ private struct ReaderView: View {
         let title = model.book(id)?.title ?? ""
         let readings = together.readings
         let placed = readings.isEmpty ? [] : together.placed
-        let covered = chrome || sheet != nil || togetherOpen || passage != nil || note != nil || sel != nil || highlighting
+        let covered = chrome || sheet != nil || togetherOpen || thread != nil || card != nil || note != nil || sel != nil || highlighting
         let showGuide = settings.mode == .page && !settings.seenTapZones && !highlighting && sheet == nil
         // Bookmarks on the visible page. `end` is where the next page starts, so it isn't part of this page.
         let pageBookmarks = ann.bookmarks.filter { bm in
@@ -280,8 +295,12 @@ private struct ReaderView: View {
             settings: settings, theme: theme, lang: lang, area: area, settled: reading.settled, steady: reading.steady, start: place.latest,
             startKey: place.jump.key, startPage: place.jump.page, version: session.version, marks: marks(theme, listener.current, placed), stroke: tool.strokeMarks(theme),
             turn: session.turn, autoScroll: auto.scrollSpeedNow, marking: highlighting, selected: sel != nil)
+        let kept = keptIn(ann)
+        let known = exact.kept == kept ? exact.at : [:]
+        let fractions = Dictionary(kept.map { ($0.id, known[$0.id] ?? book.roughFraction($0.pos)) }) { $1 }
+        let bookmark = added.flatMap { bm in ann.bookmarks.first { $0.id == bm.id } }
         let texts = sel.map { SelectionTexts($0, bookTextOf(book), bookContinues(book)) }
-        let _ = wire(settings, tool, lang)
+        let _ = wire(settings, tool, lang, placed)
 
         ZStack(alignment: .topLeading) {
             WebReader(
@@ -302,11 +321,18 @@ private struct ReaderView: View {
                     })
             }
 
-            chips(t, area, info, running, placed)
+            chips(t, area, info, running, placed, readings)
             if let d = session.draft.draft { LivePreview(book: book, lang: lang, area: area, settings: d, t: ThemeColors(theme), pos: pos) }
             ChromeBars(
                 visible: menu, t: t, safe: now, title: title, chapter: book.chapterAt(pos.b)?.t, chapterAt: info.dragChapter, fraction: info.fraction,
                 info: info.chromeInfo, infoAt: info.dragInfo, pageLabel: info.pageLabel, bookmarked: !pageBookmarks.isEmpty,
+                stops: sliderStops(kept, fractions), kept: kept.count,
+                onName: bookmark.map { bm in
+                    {
+                        added = nil
+                        askName(id, bm)
+                    }
+                },
                 autoLabel: settings.mode == .page ? "Auto page turn" : "Auto-scroll",
                 a: ChromeActions(
                     onBack: { Router.shared.closeReader() },
@@ -328,6 +354,7 @@ private struct ReaderView: View {
                     onSearch: { sheet = .search },
                     onBookmark: { toggleBookmark(pageBookmarks, pos) },
                     onContents: { sheet = .nav },
+                    onNotes: { sheet = .notes },
                     onDisplay: { sheet = .display },
                     onHighlight: {
                         chrome = false
@@ -335,6 +362,7 @@ private struct ReaderView: View {
                     },
                     // With page numbers the slider goes to the page its label says.
                     onSeek: { f in goToPlace(f, info.sliderPage?(f)) },
+                    onStop: { place.goTo($0.pos) },
                     onGoTo: { sheet = .goTo },
                     onPrevChapter: info.prevChapter.map { b in { place.goTo(Position(b: b, o: 0)) } },
                     onNextChapter: info.nextChapter.map { b in { place.goTo(Position(b: b, o: 0)) } }
@@ -372,14 +400,7 @@ private struct ReaderView: View {
                         sel = nil
                     },
                     onShare: {
-                        if let s = sel, !readings.isEmpty, !texts.exact.trimmed.isEmpty {
-                            let z = Position(b: s.z.b, o: s.z.o)
-                            let textOf = bookTextOf(book)
-                            passageQuote = texts.exact
-                            passage = passageOf(texts.exact, Position(b: s.a.b, o: s.a.o), z, at: book.fraction(z)) { textOf($0) ?? "" }
-                        } else {
-                            QuoteCards.show(Quote(text: texts.exact, title: title, author: model.book(id)?.author ?? "", bookId: id))
-                        }
+                        QuoteCards.show(Quote(text: texts.exact, title: title, author: model.book(id)?.author ?? "", bookId: id))
                         sel = nil
                     })
             }
@@ -409,39 +430,47 @@ private struct ReaderView: View {
         .onChange(of: together.due) { _, due in if !due.isEmpty { together.tell() } }
         .task(id: readings.map(\.id)) {
             while !readings.isEmpty && !Task.isCancelled {
-                if phase == .active { together.tell() }
+                if UIApplication.shared.applicationState == .active { together.tell() }
                 try? await Task.sleep(for: .seconds(45))
             }
         }
-        .sheet(item: presented) { p in sheetContent(p, settings, t, lang, info) }
-        .sheet(item: $editing) { e in
-            NoteEditor(t: t, highlight: e.h) { n in model.library.annotations.updateHighlight(id, e.h.id, note: n) }
-                .presentationDetents([.medium, .large])
-                .presentationBackground(t.chrome)
-                .preferredColorScheme(t.dark ? .dark : .light)
+        // Worked out while the bars are open, for the slider; the first look is near enough.
+        .task(id: chrome || togetherOpen || card != nil ? kept : []) {
+            guard !kept.isEmpty, exact.kept != kept, let at = await book.exactFractions(kept), !Task.isCancelled else { return }
+            exact = (kept, at)
         }
+        .task(id: NameKey(id: added?.id, chrome: chrome)) {
+            guard added != nil else { return }
+            if chrome { try? await Task.sleep(for: .milliseconds(NAME_MS)) }
+            if !Task.isCancelled { added = nil }
+        }
+        .sheet(item: presented) { p in sheetContent(p, settings, t, lang, info, ann, fractions, placed) }
         .onDisappear { reading.close() }
     }
 
     /// Highlights and the current search hit, as drawable marks per block.
-    private func marks(_ theme: Theme, _ said: SpokenPiece?, _ placed: [PlacedNote]) -> [Int: [Mark]] {
+    private func marks(_ theme: Theme, _ spoken: SpokenPiece?, _ placed: [PlacedNote]) -> [Int: [Mark]] {
         _ = model.annotationsVersion
         var m = marksOf(placed, theme)
+        let said = Friends.shared.commentsOnMine()
         for (b, list) in model.library.annotations.highlightsByBlock(id) {
-            m[b, default: []] += list.map { Mark(s: $0.s, e: $0.e, color: highlightColor($0.color, dark: theme.dark)) }
+            m[b, default: []] += list.map { ownMark($0, theme, said[$0.id] ?? []) }
         }
-        if let p = said { m[p.b, default: []].append(Mark(s: p.s, e: p.e, color: theme.accent + "33")) }
+        if let p = spoken { m[p.b, default: []].append(Mark(s: p.s, e: p.e, color: theme.accent + "33")) }
         if let s = place.searchMark { m[s.b, default: []].append(Mark(s: s.s, e: s.e, color: theme.accent + "55")) }
         return m
     }
 
     /// What the page and the place tell the screen.
-    private func wire(_ settings: ReaderSettings, _ tool: HighlightTool, _ lang: String?) {
+    private func wire(_ settings: ReaderSettings, _ tool: HighlightTool, _ lang: String?, _ placed: [PlacedNote]) {
         let place = place
         let auto = session.auto
         let draft = session.draft
         place.onJump = {
             sheet = nil
+            togetherOpen = false
+            thread = nil
+            card = nil
             chrome = false
         }
         let listener = session.listener
@@ -462,6 +491,7 @@ private struct ReaderView: View {
             onTap: { if auto.running == true { auto.pause() } else { chrome.toggle() } },
             onLink: onLink,
             onLayoutReady: { _ in draft.onLayoutReady() },
+            onOpenMark: { ids in openMarks(ids, placed) },
             // Turning past the last page: the book is read; say so (instead of nothing happening).
             onEnd: {
                 auto.stop()
@@ -481,6 +511,54 @@ private struct ReaderView: View {
                 selEnds = s.map { ($0.start, $0.end) }
             },
             onChunkError: { e in session.failed = e.localizedDescription })
+    }
+
+    /// Highlights tapped on the page; one over another: asks which.
+    private func openMarks(_ ids: [String], _ placed: [PlacedNote]) {
+        chrome = false
+        let marked = ids.compactMap { Marked($0) }
+        if marked.count < 2 {
+            if let one = marked.first { open(one, placed) }
+            return
+        }
+        let friends = Friends.shared
+        Alerts.alert("Which one?", nil, marked.map { m in
+            var label = "Your highlight"
+            if case .theirs(_, let note) = m, let n = placed.first(where: { $0.note.id == note })?.note {
+                label = n.by == friends.meId ? "Your note" : "\(friends.nameOf(n.by))’s \((n.kind ?? .note).rawValue)"
+            }
+            return AlertButton(label) { open(m, placed) }
+        } + [AlertButton("Cancel", .cancel)])
+    }
+
+    private func open(_ m: Marked, _ placed: [PlacedNote]) {
+        let friends = Friends.shared
+        switch m {
+        case .mine(let h):
+            guard let h = model.annotations(id).highlights.first(where: { $0.id == h }) else { return }
+            let shared = friends.sharedIn(id, h)
+            guard !shared.isEmpty, let me = friends.meId else {
+                card = h.id
+                return
+            }
+            toReading(shared) { openThread(HighlightThread(reading: $0, owner: me, ref: h.id), placed) }
+        case .theirs(let reading, let note):
+            guard let n = placed.first(where: { $0.reading == reading && $0.note.id == note })?.note else { return }
+            together.seen.insert(n.id)
+            if n.kind == .highlight, let ref = n.ref {
+                openThread(HighlightThread(reading: reading, owner: n.by, ref: ref), placed)
+            } else {
+                pageNotes = [n.id]
+                togetherOpen = true
+            }
+        }
+    }
+
+    private func openThread(_ t: HighlightThread, _ placed: [PlacedNote]) {
+        // Opened from its comments' chip, the highlight itself isn't news any more either.
+        if let p = placed.first(where: { $0.reading == t.reading && $0.note.by == t.owner && $0.note.ref == t.ref }) { together.seen.insert(p.note.id) }
+        togetherOpen = false
+        thread = t
     }
 
     /// A link on the page: a note opens over the page; any other place in the book (a note's link back to its reference) is jumped to.
@@ -508,14 +586,17 @@ private struct ReaderView: View {
             for bm in onPage { store.removeBookmark(id, bm.id) }
         } else {
             // The label the library also makes for a bookmark moved to a book converted again.
-            store.addBookmark(id, b: pos.b, o: pos.o, snippet: snippetAt(book.block(pos.b)?.text ?? "", pos.o), chapter: book.chapterAt(pos.b)?.t)
+            added = store.addBookmark(id, b: pos.b, o: pos.o, snippet: snippetAt(book.block(pos.b)?.text ?? "", pos.o), chapter: book.chapterAt(pos.b)?.t)
         }
     }
 
     // MARK: - over the page
 
-    @ViewBuilder private func chips(_ t: ThemeColors, _ area: Area, _ info: ReaderInfo, _ running: Bool?, _ placed: [PlacedNote]) -> some View {
+    @ViewBuilder private func chips(_ t: ThemeColors, _ area: Area, _ info: ReaderInfo, _ running: Bool?, _ placed: [PlacedNote], _ readings: [Reading]) -> some View {
+        let friends = Friends.shared
         let here = together.here(placed, place.pos, place.end)
+        let news = readings.flatMap { r in friends.newIn(r.id).map { (r.id, $0) } }
+        let free = !chrome && !highlighting && sel == nil && sheet == nil && !togetherOpen && thread == nil && card == nil && running == nil && session.listener.playing == nil
         if place.endChip && !chrome && !highlighting && sel == nil && sheet == nil {
             BackChip(
                 label: "Finished. Look back", t: t, safe: area, icon: "checkmark.circle", onPress: { Router.shared.showFinished(id) },
@@ -527,13 +608,31 @@ private struct ReaderView: View {
                     place.setBack(nil)
                     place.goTo(back.pos, remember: false)
                 }, onDismiss: { place.setBack(nil) })
-        } else if !here.isEmpty && !chrome && !highlighting && sel == nil && sheet == nil && running == nil && session.listener.playing == nil {
+        } else if !news.isEmpty && free {
+            let seen = { for (r, list) in Dictionary(grouping: news, by: \.0) { friends.seen(r, list.map(\.1)) } }
+            BackChip(
+                label: commentNews(news.map(\.1), me: friends.meId, friends.nameOf), t: t, safe: area, icon: "text.bubble.fill", solid: true,
+                onPress: {
+                    let on = Set(news.map { HighlightThread(reading: $0.0, owner: $0.1.owner, ref: $0.1.ref) })
+                    if let only = on.first, on.count == 1 {
+                        openThread(only, placed)
+                    } else {
+                        pageNotes = nil
+                        togetherOpen = true
+                    }
+                    seen()
+                }, onDismiss: seen)
+        } else if !here.isEmpty && free {
             let ids = Set(here.map(\.note.id))
             BackChip(
                 label: chipLabel(here), t: t, safe: area, icon: "person.2.fill", solid: true,
                 onPress: {
-                    pageNotes = ids
-                    togetherOpen = true
+                    if here.count == 1 {
+                        open(.theirs(reading: here[0].reading, note: here[0].note.id), placed)
+                    } else {
+                        pageNotes = ids
+                        togetherOpen = true
+                    }
                     together.seen.formUnion(ids)
                 }, onDismiss: { together.seen.formUnion(ids) })
         }
@@ -546,7 +645,7 @@ private struct ReaderView: View {
             t: t, height: bar.height, row: bar.row, reach: bar.reach, left: area.left, right: area.right, color: settings.highlightColor,
             made: !made.isEmpty, hasNote: made.first.map(hasNote) == true,
             onColor: { c in model.setSettings { $0.highlightColor = c } },
-            onNote: { editing = made.first.map(EditingNote.init) },
+            onNote: { if let h = made.first { askNote(id, h, colorsOf(t)) } },
             onCopy: {
                 if !made.isEmpty {
                     Clipboard.copy(tool.madeText())
@@ -567,11 +666,13 @@ private struct ReaderView: View {
             get: {
                 if let note { return .note(note) }
                 if lookup != nil { return .lookup }
+                if let thread { return .thread(thread) }
+                if let card { return .card(card) }
                 if togetherOpen { return .together }
-                if passage != nil { return .passage }
                 switch sheet {
                 case .nav: return .nav
                 case .search: return .search
+                case .notes: return .notes
                 case .goTo: return .goTo
                 default: return nil
                 }
@@ -581,24 +682,50 @@ private struct ReaderView: View {
                     note = nil
                     lookup = nil
                     togetherOpen = false
-                    passage = nil
+                    thread = nil
+                    card = nil
                     if sheet != .display { sheet = nil }
                 }
             })
     }
 
     @ViewBuilder
-    private func sheetContent(_ p: Presented, _ settings: ReaderSettings, _ t: ThemeColors, _ lang: String?, _ info: ReaderInfo) -> some View {
+    private func sheetContent(_ p: Presented, _ settings: ReaderSettings, _ t: ThemeColors, _ lang: String?, _ info: ReaderInfo, _ ann: Annotations, _ fractions: [String: Double], _ placed: [PlacedNote]) -> some View {
+        let c = colorsOf(t)
+        let placeAt = { (at: Position, f: Double) in info.pageOf.map { "page \($0(at, f, place.end))" } ?? "\(fixed1(f * 100))%" }
         Group {
             switch p {
             case .nav:
-                NavigatorSheet(t: t, book: book, currentBlock: place.pos.b) { pos in place.goTo(pos) }
+                NavigatorSheet(t: t, book: book, currentBlock: place.pos.b, onClose: { sheet = nil }) { pos in place.goTo(pos) }
                     .presentationDetents([.large])
             case .search:
                 SearchSheet(
                     t: t, book: book, state: BookState(version: session.version, manifest: book.manifest, live: book.complete ? nil : model.live[id])
                 ) { pos, mark in place.goTo(pos, mark: mark) }
                 .presentationDetents([.large])
+            case .notes:
+                NotesSheet(
+                    c: c, book: book, ann: ann, pos: place.pos, placeOf: { placeAt($0.pos, fractions[$0.id] ?? 0) },
+                    here: session.ctl.pageInfo.map { "page \($0.page)" } ?? placeAt(place.pos, info.fraction), onClose: { sheet = nil }
+                ) { k in place.goTo(k.pos) }
+                .presentationDetents([.large])
+            case .card(let tapped):
+                if let h = ann.highlights.first(where: { $0.id == tapped }) {
+                    let place = [h.chapter ?? "", placeAt(Position(b: h.b, o: h.s), fractions[h.id] ?? info.fraction)].filter { !$0.isEmpty }.joined(separator: ", ")
+                    HighlightCard(book: id, h: h, place: place, c: c) { card = nil }
+                } else {
+                    // Deleted: nothing more to show.
+                    Color.clear.onAppear { card = nil }
+                }
+            case .thread(let on):
+                ThreadSheet(thread: on, book: id, c: c, onClose: { thread = nil }) {
+                    if on.owner == Friends.shared.meId {
+                        if let h = ann.highlights.first(where: { $0.id == on.ref }) { place.goTo(Position(b: h.b, o: h.s)) }
+                    } else if let at = placed.first(where: { $0.reading == on.reading && $0.note.ref == on.ref && $0.note.by == on.owner })?.at {
+                        place.goTo(Position(b: at.b, o: at.o))
+                    }
+                }
+                .presentationDetents([.medium, .large])
             case .goTo:
                 let pi = session.ctl.pageInfo
                 GoToSheet(
@@ -616,24 +743,11 @@ private struct ReaderView: View {
                     }
                 )
             case .together:
-                TogetherSheet(t: t, together: together, only: pageNotes) { at in
+                TogetherSheet(t: t, together: together, own: ann.highlights.map { ($0, fractions[$0.id] ?? 0) }, only: pageNotes, onThread: { openThread($0, placed) }) { at in
                     togetherOpen = false
                     place.goTo(Position(b: at.b, o: at.o), mark: at.b == at.endB ? (at.o, at.endO) : nil)
                 }
                 .presentationDetents([.medium, .large])
-            case .passage:
-                if let p = passage {
-                    PassageSheet(t: t, passage: p, readings: together.readings) {
-                        passage = nil
-                        let quote = Quote(text: passageQuote, title: model.book(id)?.title ?? "", author: model.book(id)?.author ?? "", bookId: id)
-                        // Once this sheet is gone: another can't open over one that's leaving.
-                        Task {
-                            try? await Task.sleep(for: .milliseconds(600))
-                            QuoteCards.show(quote)
-                        }
-                    }
-                    .presentationDetents([.medium, .large])
-                }
             case .lookup:
                 if let l = lookup {
                     LookupSheet(request: l, lang: lang, t: t, onClose: { lookup = nil }, onSwitch: { k in lookup?.kind = k })
@@ -642,7 +756,7 @@ private struct ReaderView: View {
                 }
             }
         }
-        .presentationBackground(p == .together || p == .passage ? t.bg : t.chrome)
+        .presentationBackground(p == .together ? t.bg : t.chrome)
         .presentationDragIndicator(.visible)
         .preferredColorScheme(t.dark ? .dark : .light)
     }
@@ -664,9 +778,9 @@ private struct ReaderView: View {
     }
 }
 
-private struct EditingNote: Identifiable {
-    let h: Highlight
-    var id: String { h.id }
+private struct NameKey: Equatable {
+    var id: String?
+    var chrome: Bool
 }
 
 private struct AutoKey: Equatable {
@@ -687,47 +801,4 @@ private struct AwakeKey: Equatable {
     var note: Bool
     var highlighting: Bool
     var hold: Bool
-}
-
-/// "Add note" / "Edit note" for a highlight just made. Emptying an existing note removes it.
-private struct NoteEditor: View {
-    let t: ThemeColors
-    let highlight: Highlight
-    let onSave: (String) -> Void
-    @Environment(\.dismiss) private var dismiss
-    @State private var text = ""
-    @FocusState private var focused: Bool
-
-    var body: some View {
-        let had = !(highlight.note ?? "").isEmpty
-        NavigationStack {
-            VStack(alignment: .leading, spacing: 12) {
-                Text(highlight.text).font(.quote(15)).foregroundStyle(t.muted).lineLimit(3)
-                TextField("Your note", text: $text, axis: .vertical)
-                    .font(.app(.body)).foregroundStyle(t.text).tint(t.accent)
-                    .lineLimit(4...12)
-                    .focused($focused)
-                    .padding(12)
-                    .background(t.bg, in: RoundedRectangle(cornerRadius: 10))
-                Spacer(minLength: 0)
-            }
-            .padding(20)
-            .navigationTitle(had ? "Edit note" : "Add note")
-            .navigationBarTitleDisplayMode(.inline)
-            .toolbar {
-                ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } }
-                ToolbarItem(placement: .confirmationAction) {
-                    Button("Save") {
-                        onSave(text.trimmed)
-                        dismiss()
-                    }
-                    .disabled(text.trimmed.isEmpty && !had)
-                }
-            }
-        }
-        .onAppear {
-            text = highlight.note ?? ""
-            focused = true
-        }
-    }
 }

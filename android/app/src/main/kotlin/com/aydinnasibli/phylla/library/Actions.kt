@@ -11,7 +11,7 @@ import com.aydinnasibli.phylla.core.library.ImportResult
 import com.aydinnasibli.phylla.core.library.SortKey
 import com.aydinnasibli.phylla.core.library.ViewMode
 import com.aydinnasibli.phylla.core.library.isFinished
-import com.aydinnasibli.phylla.core.reader.hasNote
+import com.aydinnasibli.phylla.core.library.hasNote
 import com.aydinnasibli.phylla.core.reader.plural
 import com.aydinnasibli.phylla.friends.Friends
 import com.aydinnasibli.phylla.friends.readWithFriends

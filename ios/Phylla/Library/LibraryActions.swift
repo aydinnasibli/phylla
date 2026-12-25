@@ -8,9 +8,6 @@ import UniformTypeIdentifiers
 enum LibraryActions {
     private static var model: AppModel { AppModel.shared }
 
-    /// A highlight with a note worth keeping.
-    static func hasNote(_ h: Highlight) -> Bool { h.note.map { !$0.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty } ?? false }
-
     /// What else goes when a book is removed, e.g. "its 3 highlights and 1 bookmark".
     static func annotationsSummary(_ bookId: String) -> String? {
         let a = model.annotations(bookId)

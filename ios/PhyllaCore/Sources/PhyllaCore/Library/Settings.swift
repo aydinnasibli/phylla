@@ -33,10 +33,23 @@ public enum HighlightColor: String, Codable, Sendable, CaseIterable {
         case .pink: dark ? "#7A3550" : "#FFC2D9"
         }
     }
+
+    /// The line that goes with it.
+    public func line(dark: Bool) -> String {
+        switch self {
+        case .yellow: dark ? "#E6C34F" : "#B98A00"
+        case .green: dark ? "#86CC74" : "#3F8F2C"
+        case .blue: dark ? "#86B7EE" : "#2E74B8"
+        case .pink: dark ? "#EF93B9" : "#C43C74"
+        }
+    }
 }
 
 /// A highlight colour as drawn on a light or dark page.
 public func highlightColor(_ color: HighlightColor, dark: Bool) -> String { color.hex(dark: dark) }
+
+/// The line under a highlight with something written on it.
+public func highlightLine(_ color: HighlightColor, dark: Bool) -> String { color.line(dark: dark) }
 
 public struct ReaderSettings: Codable, Sendable, Equatable {
     public var mode: ReadMode = .page

@@ -10,6 +10,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import com.aydinnasibli.phylla.core.library.Catalog
 import com.aydinnasibli.phylla.core.library.Filter
+import com.aydinnasibli.phylla.core.library.KeptFilter
 import com.aydinnasibli.phylla.core.social.Friend
 import com.aydinnasibli.phylla.ui.Shelf
 
@@ -37,6 +38,11 @@ sealed interface Route {
 
     data class Book(val id: String) : Route {
         override val path = "/book/$id"
+    }
+
+    /** What was kept in one book: its highlights, notes and bookmarks. */
+    data class Notes(val id: String, val filter: KeptFilter) : Route {
+        override val path = "/notes/$id"
     }
 
     /** Free books to add. */
@@ -134,7 +140,7 @@ object Nav {
     fun dropBook(id: String) {
         stack = stack.filter { e ->
             val r = e.route
-            !(r is Route.Book && r.id == id) && !(r is Route.Finished && r.id == id) && !(r is Route.Reader && r.id == id)
+            !(r is Route.Book && r.id == id) && !(r is Route.Notes && r.id == id) && !(r is Route.Finished && r.id == id) && !(r is Route.Reader && r.id == id)
         }.ifEmpty { listOf(Entry(Route.Home, 0)) }
     }
 

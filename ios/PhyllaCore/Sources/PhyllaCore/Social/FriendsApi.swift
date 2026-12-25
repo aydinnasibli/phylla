@@ -397,6 +397,20 @@ public struct Identity: Sendable, Equatable {
 
     public func deleteNote(_ id: String) async throws { _ = try await call("delete_note", ["p_id": .string(id)]) }
 
+    public func addComment(_ w: WaitingComment) async throws -> ReadingDetail {
+        let c = w.comment
+        return try read(
+            await call(
+                "add_comment",
+                [
+                    "p_id": .string(c.id), "p_reading": .string(w.reading), "p_owner": .string(c.owner), "p_highlight": .string(c.ref),
+                    "p_kind": .string(c.kind.rawValue), "p_body": .string(c.body),
+                ]))
+    }
+
+    public func deleteComment(_ id: String) async throws { _ = try await call("delete_comment", ["p_id": .string(id)]) }
+
+    /// `note`: a note's or comment's id, to report that one.
     public func report(_ user: String, note: String?, reason: String) async throws {
         _ = try await call("report", ["p_user": .string(user), "p_note": note.map(JSONValue.string) ?? .null, "p_reason": .string(reason)])
     }

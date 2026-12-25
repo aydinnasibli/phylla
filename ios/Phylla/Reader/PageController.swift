@@ -68,6 +68,8 @@ struct PageEvents {
     var onTap: () -> Void = {}
     var onLink: (String) -> Void = { _ in }
     var onLayoutReady: (String) -> Void = { _ in }
+    /// Highlights tapped, by their marks' ids, the one on top first.
+    var onOpenMark: ([String]) -> Void = { _ in }
     var onEnd: () -> Void = {}
     var onAutoInterrupt: () -> Void = {}
     var onAutoEnd: () -> Void = {}
@@ -535,6 +537,7 @@ private struct ChunkError: LocalizedError {
             if !next.isEmpty { addChunks(next, .show) }
         case .tap: events.onTap()
         case .link(let target): events.onLink(target)
+        case .openMark(let ids): if !p.marking { events.onOpenMark(ids) }
         case .end: events.onEnd()
         case .reachEnd: events.onReachEnd()
         case .autoInterrupt: events.onAutoInterrupt()

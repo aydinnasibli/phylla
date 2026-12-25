@@ -93,7 +93,9 @@ private func highlight(_ v: JSONValue) -> Highlight? {
 
 private func bookmark(_ v: JSONValue) -> Bookmark? {
     guard let o = v.objectValue, let id = o["id"]?.stringValue, let b = index(o["b"]), let off = index(o["o"]) else { return nil }
-    return Bookmark(id: id, b: b, o: off, snippet: o["snippet"]?.stringValue ?? "", chapter: o["chapter"]?.stringValue, createdAt: num(o["createdAt"]) ?? 0)
+    return Bookmark(
+        id: id, b: b, o: off, snippet: o["snippet"]?.stringValue ?? "", chapter: o["chapter"]?.stringValue, createdAt: num(o["createdAt"]) ?? 0,
+        name: o["name"]?.stringValue)
 }
 
 private func annotationsOf(_ v: JSONValue?) -> Annotations {

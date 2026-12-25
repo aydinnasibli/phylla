@@ -174,7 +174,7 @@ private fun SignIn(c: AppColors) {
             Intro(
                 "Read with your friends",
                 (if (Friends.invite != null) "Sign in to accept your invitation. " else "") +
-                    "Pick a book, read it at your own pace, and leave each other notes that open when you get to them. Your books stay on your phone: friends only see what you choose to share.",
+                    "Pick a book, read it at your own pace, and comment on each other’s highlights once you get to them. Your books stay on your phone: friends only see what you choose to share.",
                 c,
             )
             Providers(c)

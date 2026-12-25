@@ -129,16 +129,6 @@ class FriendsTest {
     }
 
     @Test
-    fun `keeps a little text around a passage`() {
-        val text = "It was a bright cold day in April."
-        assertEquals(Passage("bright cold day", "It was a ", " in April.", 0.5), passageOf("bright cold day", Position(0, 9), Position(0, 24), 0.5) { text })
-        val long = "x".repeat(900)
-        val p = passageOf(long, Position(0, 0), Position(0, 900), 0.5) { long }
-        assertEquals(600, p.quote.length)
-        assertEquals("", p.after)
-    }
-
-    @Test
     fun `knows which notes are on the page`() {
         val at = Located(3, 10, 3, 20, 0, true)
         assertTrue(onPage(at, Position(3, 0), Position(4, 0)))
@@ -298,6 +288,18 @@ class FriendsApiTest {
         val d = api().readOn("r1", null, null)
         assertEquals(listOf(HIGHLIGHT, HIGHLIGHT), d.highlights.map { it.kind })
         assertTrue(d.highlights[0].body == "pink" && d.highlights[1].locked)
+    }
+
+    @Test
+    fun `sends a comment and reads the comments`() {
+        store.value = """{"access":"a","refresh":"r","expiresAt":9999999}"""
+        answers += HttpResponse(200, """{"id":"r1","highlights":[{"id":"x","ref":"h","by":"f","kind":"highlight","at":0.5}],"comments":[{"id":"c","by":"m","owner":"f","ref":"h","kind":"reaction","body":"🔥","made":5}]}""")
+        val c = Comment("c", "m", "f", "h", REACTION, "🔥", 5)
+        val d = api().addComment(WaitingComment("r1", c))
+        assertEquals("add_comment", sent.single().first.substringAfterLast('/'))
+        assertEquals("""{"p_id":"c","p_reading":"r1","p_owner":"f","p_highlight":"h","p_kind":"reaction","p_body":"🔥"}""", sent.single().second)
+        assertEquals(listOf(c), d.comments)
+        assertEquals("h", d.highlights.single().ref)
     }
 
     @Test

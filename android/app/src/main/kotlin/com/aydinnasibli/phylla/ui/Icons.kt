@@ -28,6 +28,7 @@ private val GLYPHS: Map<String, Int> = mapOf(
     "arrow-forward" to 0xF133,
     "arrow-undo" to 0xF13F,
     "arrow-undo-outline" to 0xF143,
+    "arrow-up" to 0xF145,
     "book" to 0xF1A5,
     "book-outline" to 0xF1A6,
     "bookmark" to 0xF1A8,

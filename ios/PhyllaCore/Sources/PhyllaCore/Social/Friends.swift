@@ -103,8 +103,13 @@ public struct ReadingNote: Codable, Sendable, Equatable, Identifiable {
     public var at: Double
     public var made: Double?
     public var locked: Bool
+    /// A highlight's id on its owner's phone, which its comments go by (`id` changes when it does).
+    public var ref: String?
 
-    public init(id: String, by: String, kind: Kind? = .note, body: String? = nil, quote: String? = nil, before: String? = nil, after: String? = nil, at: Double, made: Double? = nil, locked: Bool = false) {
+    public init(
+        id: String, by: String, kind: Kind? = .note, body: String? = nil, quote: String? = nil, before: String? = nil, after: String? = nil, at: Double,
+        made: Double? = nil, locked: Bool = false, ref: String? = nil
+    ) {
         self.id = id
         self.by = by
         self.kind = kind
@@ -115,6 +120,7 @@ public struct ReadingNote: Codable, Sendable, Equatable, Identifiable {
         self.at = at
         self.made = made
         self.locked = locked
+        self.ref = ref
     }
 }
 
@@ -124,6 +130,8 @@ public struct ReadingDetail: Codable, Sendable, Equatable {
     public var notes: [ReadingNote]
     /// The others' highlights; nil in what an earlier version kept.
     public var highlights: [ReadingNote]?
+    /// On this person's highlights, and the others' as far as read; nil as above.
+    public var comments: [Comment]?
 }
 
 public struct FriendShelf: Codable, Sendable, Equatable {
@@ -174,6 +182,9 @@ public struct FriendsSaved: Codable, Sendable, Equatable {
     public var shares: [String: HighlightShare]?
     /// This person knows that friends see their highlights.
     public var highlightsTold: Bool?
+    public var commentsWaiting: [WaitingComment]?
+    /// The comments seen, by reading.
+    public var commentsSeen: [String: Set<String>]?
 
     public init() {}
 }
@@ -239,35 +250,13 @@ public func copyFor(_ books: [BookEntry], _ reading: Reading, _ copies: [String:
 
 // MARK: - notes on a passage
 
-private let MAX_QUOTE = 600
 private let MAX_HIGHLIGHT = 2000
-private let AROUND = 48
-
-/// The passage a note is about, to find it again in another copy: its text, and a little of the text around it.
-public struct Passage: Sendable, Equatable {
-    public var quote: String
-    public var before: String
-    public var after: String
-    public var at: Double
-}
 
 private func cutText(_ text: String, _ most: Int) -> String {
     if text.utf16.count <= most { return text }
     var u = Array(text.utf16.prefix(most))
     if UTF16.isLeadSurrogate(u.last!) { u.removeLast() }
     return String(decoding: u, as: UTF16.self)
-}
-
-/// `text`: the text selected, from `a` to `z`; `textOf`: a block's text; `at`: how far into the book `z` is.
-public func passageOf(_ text: String, _ a: Position, _ z: Position, at: Double, _ textOf: (Int) -> String) -> Passage {
-    let first = textOf(a.b)
-    let last = textOf(z.b)
-    let cut = text.utf16.count > MAX_QUOTE
-    let from = min(max(0, a.o), first.utf16.count)
-    let to = min(max(0, z.o), last.utf16.count)
-    return Passage(
-        quote: cutText(text, MAX_QUOTE), before: first.jsSlice(max(0, from - AROUND), from),
-        after: cut ? "" : last.jsSlice(to, min(last.utf16.count, to + AROUND)), at: min(1, max(0, at)))
 }
 
 /// Where open notes are in this copy. Ones whose passage isn't in it are left out.
@@ -308,9 +297,9 @@ public struct HighlightChanges: Sendable, Equatable {
 /// What `HighlightShare.sent` keeps of a highlight: sent again when it changes.
 public func highlightKey(_ h: Highlight) -> String { "\(h.b):\(h.s):\(h.e):\(h.color.rawValue)" }
 
-/// What to tell the server, for a book's highlights as they are now.
-public func highlightChanges(_ share: HighlightShare, _ highlights: [Highlight]) -> HighlightChanges {
-    let now = share.on ? Array(highlights.filter { $0.createdAt >= share.since }.sorted { $0.createdAt < $1.createdAt }.suffix(MAX_SHARED_HIGHLIGHTS)) : []
+/// What to tell the server, for a book's highlights as they are now. `commented`: see commentedOn.
+public func highlightChanges(_ share: HighlightShare, _ highlights: [Highlight], commented: Set<String> = []) -> HighlightChanges {
+    let now = share.on ? Array(highlights.filter { $0.createdAt >= share.since || commented.contains($0.id) }.sorted { $0.createdAt < $1.createdAt }.suffix(MAX_SHARED_HIGHLIGHTS)) : []
     if share.clear { return HighlightChanges(changed: now, gone: [], whole: true) }
     let ids = Set(now.map(\.id))
     return HighlightChanges(

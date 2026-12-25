@@ -3,7 +3,6 @@
 // (UTF-16 units) within the block, so they survive font and layout changes.
 package com.aydinnasibli.phylla.core.library
 
-import com.aydinnasibli.phylla.core.engine.hasNonSpace
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement
@@ -17,6 +16,8 @@ data class Bookmark(
     val snippet: String,
     val chapter: String? = null,
     val createdAt: Long = 0,
+    /** What the reader calls it. */
+    val name: String? = null,
 )
 
 @Serializable
@@ -63,7 +64,7 @@ internal fun bookmarkOf(v: JsonElement?): Bookmark? {
     val id = o["id"].str() ?: return null
     val b = o["b"].index() ?: return null
     val off = o["o"].index() ?: return null
-    return Bookmark(id, b, off, o["snippet"].str() ?: "", o["chapter"].str(), o["createdAt"].num()?.toLong() ?: 0)
+    return Bookmark(id, b, off, o["snippet"].str() ?: "", o["chapter"].str(), o["createdAt"].num()?.toLong() ?: 0, o["name"].str())
 }
 
 internal fun annotationsOf(v: JsonElement?): Annotations {
@@ -184,6 +185,10 @@ class AnnotationsStore(
         return bm
     }
 
+    /** Name a bookmark; "" takes the name off. */
+    fun nameBookmark(bookId: String, id: String, name: String) =
+        change(bookId) { a -> a.copy(bookmarks = a.bookmarks.map { if (it.id == id) it.copy(name = name.trim().ifEmpty { null }) else it }) }
+
     fun removeBookmark(bookId: String, id: String) = change(bookId) { a -> a.copy(bookmarks = a.bookmarks.filter { it.id != id }) }
 
     fun addHighlight(bookId: String, b: Int, s: Int, e: Int, color: HighlightColor, text: String, note: String? = null, chapter: String? = null): Highlight {
@@ -194,12 +199,12 @@ class AnnotationsStore(
     }
 
     /**
-     * The highlights with a note that highlighting [s, e) of block `b` would
-     * take over whole (addHighlight), losing their notes: to ask first. One that
-     * keeps a part outside the range keeps its note there.
+     * The highlights with a note (or comments: `isNoted`) that highlighting
+     * [s, e) of block `b` would take over whole (addHighlight), losing them: to
+     * ask first. One that keeps a part outside the range keeps its note there.
      */
-    fun notedHighlightsTakenOver(bookId: String, b: Int, s: Int, e: Int): List<Highlight> {
-        val noted = get(bookId).highlights.filter { it.b == b && it.note != null && hasNonSpace(it.note) }
+    fun notedHighlightsTakenOver(bookId: String, b: Int, s: Int, e: Int, isNoted: (Highlight) -> Boolean = ::hasNote): List<Highlight> {
+        val noted = get(bookId).highlights.filter { it.b == b && isNoted(it) }
         if (noted.isEmpty()) return emptyList()
         // A part left over keeps the highlight's id (and note); a right-hand part split off gets another.
         val kept = cutRange(noted, b, s, e) { "" }.map { it.id }.toSet()

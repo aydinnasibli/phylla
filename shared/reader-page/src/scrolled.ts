@@ -4,7 +4,7 @@
 
 import type { Chunk, DrawnPoint, PageSetup, Target } from './protocol';
 import { send } from './bridge';
-import { draw as drawMarks } from './marks';
+import { badgesIn, draw as drawMarks, placeBadges } from './marks';
 import { clearFlash, flashLine } from './flash';
 import { blockOf, blocksIn, charBox, lengthOf } from './text';
 
@@ -41,7 +41,10 @@ export class Scrolled {
    */
   private held: { el: HTMLElement; top: number; y: number } | null = null;
   /** Chunks changing size (a picture loading): keep the text on screen still. */
-  private resized = new ResizeObserver(() => this.keepHeld());
+  private resized = new ResizeObserver(() => {
+    this.keepHeld();
+    placeBadges();
+  });
   /**
    * Where the page last scrolled itself to (a jump, keeping the text still as
    * chunks come and go or pictures load): the reader at that place hasn't
@@ -56,6 +59,7 @@ export class Scrolled {
     this.end.className = 'end';
     root.appendChild(this.flow);
     root.appendChild(this.end);
+    badgesIn({ layer: root, margin: () => ({ x: window.innerWidth - this.setup.frame.right, width: this.setup.frame.right }) });
     window.addEventListener('scroll', this.scrolled, { passive: true });
   }
 
@@ -118,6 +122,7 @@ export class Scrolled {
     }
     this.sections = this.sections.filter((x) => !cs.includes(x.c));
     for (const c of cs) this.asked.delete(c);
+    placeBadges();
   }
 
   bounds(count: number, complete: boolean) {

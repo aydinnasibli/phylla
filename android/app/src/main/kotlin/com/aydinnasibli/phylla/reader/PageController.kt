@@ -102,6 +102,8 @@ class PageEvents(
     val onLink: (String) -> Unit = {},
     val onLayoutReady: (String) -> Unit = {},
     val onPageInfo: (PageInfo?) -> Unit = {},
+    /** Highlights tapped, by their marks' ids, the one on top first. */
+    val onOpenMark: (List<String>) -> Unit = {},
     val onEnd: () -> Unit = {},
     val onAutoInterrupt: () -> Unit = {},
     val onAutoEnd: () -> Unit = {},
@@ -552,6 +554,7 @@ class PageController(
             }
             FromPage.Tap -> events.onTap()
             is FromPage.Link -> events.onLink(m.target)
+            is FromPage.OpenMark -> if (!p.marking) events.onOpenMark(m.ids)
             FromPage.End -> events.onEnd()
             FromPage.ReachEnd -> events.onReachEnd()
             FromPage.AutoInterrupt -> events.onAutoInterrupt()

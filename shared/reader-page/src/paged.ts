@@ -12,7 +12,7 @@
 
 import type { Chunk, DrawnPoint, PageFrame, PageSetup, Target } from './protocol';
 import { send } from './bridge';
-import { draw as drawMarks } from './marks';
+import { badgesIn, draw as drawMarks, placeBadges } from './marks';
 import { clearFlash, flashLine } from './flash';
 import { blocksIn, charBox, lengthOf, partAt } from './text';
 
@@ -80,6 +80,15 @@ export class Paged {
     this.strip = document.createElement('div');
     this.strip.id = 'strip';
     viewport.appendChild(this.strip);
+    badgesIn({
+      layer: this.strip,
+      margin: (x) => {
+        const { column, gap, left, right, inset } = this.frame;
+        const first = this.stripLeft() + left - (inset?.left ?? 0);
+        const n = Math.floor((x - first + gap / 2) / this.pitch);
+        return { x: first + n * this.pitch + column, width: Math.min(gap / 2, right) };
+      },
+    });
     // A selection dragged to the edge must not scroll the page sideways.
     viewport.addEventListener('scroll', this.pinned);
   }
@@ -472,6 +481,7 @@ export class Paged {
       u.el.style.left = `${offset * this.screenWidth}px`;
       offset += u.screens;
     }
+    placeBadges();
   }
 
   private place(screen: number, animate = false) {

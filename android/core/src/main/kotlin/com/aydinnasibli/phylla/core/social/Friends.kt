@@ -88,6 +88,8 @@ data class ReadingNote(
     val at: Double = 0.0,
     val made: Long = 0,
     val locked: Boolean = false,
+    /** A highlight's id on its owner's phone, which its comments go by (`id` changes when it does). */
+    val ref: String? = null,
 )
 
 @Serializable
@@ -97,6 +99,8 @@ data class ReadingDetail(
     val notes: List<ReadingNote> = emptyList(),
     /** The others' highlights. */
     val highlights: List<ReadingNote> = emptyList(),
+    /** On this person's highlights, and the others' as far as read. */
+    val comments: List<Comment> = emptyList(),
 )
 
 @Serializable
@@ -133,6 +137,9 @@ data class FriendsSaved(
     val shares: Map<String, HighlightShare> = emptyMap(),
     /** This person knows that friends see their highlights. */
     val highlightsTold: Boolean = false,
+    val commentsWaiting: List<WaitingComment> = emptyList(),
+    /** The comments seen, by reading. */
+    val commentsSeen: Map<String, Set<String>> = emptyMap(),
 )
 
 // ---------- the shelf shared ----------
@@ -182,28 +189,10 @@ fun copyFor(books: List<BookEntry>, reading: Reading, copies: Map<String, String
 
 // ---------- notes on a passage ----------
 
-private const val MAX_QUOTE = 600
 private const val MAX_HIGHLIGHT = 2000
-private const val AROUND = 48
-
-/** The passage a note is about, to find it again in another copy: its text, and a little of the text around it. */
-data class Passage(val quote: String, val before: String, val after: String, val at: Double)
 
 private fun cutText(text: String, most: Int): String =
     if (text.length <= most) text else text.take(most).let { if (it.last().isHighSurrogate()) it.dropLast(1) else it }
-
-/** `text`: the text selected, from `a` to `z`; `textOf`: a block's text; `at`: how far into the book `z` is. */
-fun passageOf(text: String, a: Position, z: Position, at: Double, textOf: (Int) -> String): Passage {
-    val first = textOf(a.b)
-    val last = textOf(z.b)
-    val cut = text.length > MAX_QUOTE
-    return Passage(
-        cutText(text, MAX_QUOTE),
-        first.take(a.o.coerceIn(0, first.length)).takeLast(AROUND),
-        if (cut) "" else last.drop(z.o.coerceIn(0, last.length)).take(AROUND),
-        at.coerceIn(0.0, 1.0),
-    )
-}
 
 /** Where open notes are in this copy (blocking: reads the book). Ones whose passage isn't in it are left out. */
 fun placeNotes(conv: Conversion, notes: List<ReadingNote>): Map<String, Located> =
@@ -234,9 +223,9 @@ data class HighlightChanges(val changed: List<Highlight>, val gone: List<String>
 /** What `HighlightShare.sent` keeps of a highlight: sent again when it changes. */
 fun highlightKey(h: Highlight): String = "${h.b}:${h.s}:${h.e}:${h.color.code}"
 
-/** What to tell the server, for a book's highlights as they are now. */
-fun highlightChanges(share: HighlightShare, highlights: List<Highlight>): HighlightChanges {
-    val now = if (share.on) highlights.filter { it.createdAt >= share.since }.sortedBy { it.createdAt }.takeLast(MAX_SHARED_HIGHLIGHTS) else emptyList()
+/** What to tell the server, for a book's highlights as they are now. `commented`: see commentedOn. */
+fun highlightChanges(share: HighlightShare, highlights: List<Highlight>, commented: Set<String> = emptySet()): HighlightChanges {
+    val now = if (share.on) highlights.filter { it.createdAt >= share.since || it.id in commented }.sortedBy { it.createdAt }.takeLast(MAX_SHARED_HIGHLIGHTS) else emptyList()
     if (share.clear) return HighlightChanges(now, emptyList(), true)
     val ids = now.map { it.id }.toSet()
     return HighlightChanges(now.filter { share.sent[it.id] != highlightKey(it) }, share.sent.keys.filter { it !in ids }.sorted(), false)

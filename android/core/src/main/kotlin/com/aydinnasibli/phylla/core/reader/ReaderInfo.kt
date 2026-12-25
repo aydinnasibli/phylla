@@ -18,6 +18,8 @@ data class ReaderInfo(
     /** The page the slider at `f` stands for (page mode, once pages are counted). */
     val sliderPage: ((Double) -> Int)?,
     val pageLabel: ((Double) -> String)?,
+    /** The page a place `f` of the way through the book is on; `end`: where the text after what's shown starts. */
+    val pageOf: ((at: Position, f: Double, end: Position?) -> Int)?,
     /** The menu's line: pages left in the chapter and time left, or how far converting has got. */
     val chromeInfo: String,
     /** While the slider is dragged: the chapter where it would go, and the menu's line there. */
@@ -52,6 +54,15 @@ fun readerInfo(book: BookData, pos: Position, pageInfo: PageInfo?, back: Back?, 
     val pageLabel: ((Double) -> String)? =
         if (pageInfo != null && sliderPage != null) { f: Double -> "Page ${sliderPage(f)} of ${if (pageInfo.approx) "~" else ""}${pageInfo.total}" } else null
 
+    val pageOf: ((Position, Double, Position?) -> Int)? = pageInfo?.let { info ->
+        { at, f, end ->
+            val c = book.chunkOf(at.b)
+            val chars = book.chunkChars(c)
+            val inChunk = if (chars > 0) (f * book.estimatedChars - (book.chunks.getOrNull(c)?.chars ?: 0)) / chars else 0.0
+            pageBeside(info.numbers.at(c, inChunk), at, pos, end, info.page, info.last)
+        }
+    }
+
     fun infoAt(pagesLeft: Int?): String = when {
         !book.complete -> "Preparing book ${jsRound(book.progress * 100)}%"
         pagesLeft != null && pagesLeft != 0 -> "$pagesLeft ${if (pagesLeft == 1) "page" else "pages"} left in chapter · ${formatMinutes(bookLeft)} left"
@@ -71,5 +82,5 @@ fun readerInfo(book: BookData, pos: Position, pageInfo: PageInfo?, back: Back?, 
         }
         else -> "Back to ${jsRound(book.fraction(back.pos) * 100)}%"
     }
-    return ReaderInfo(prevChapter, nextChapter, footerRight, fraction, sliderPage, pageLabel, chromeInfo, dragChapter, dragInfo, backLabel)
+    return ReaderInfo(prevChapter, nextChapter, footerRight, fraction, sliderPage, pageLabel, pageOf, chromeInfo, dragChapter, dragInfo, backLabel)
 }

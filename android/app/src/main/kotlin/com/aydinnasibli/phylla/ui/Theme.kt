@@ -16,6 +16,7 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.sp
@@ -133,6 +134,9 @@ fun hexColor(hex: String): Color {
 
 /** A highlight colour as drawn on a light or dark page. */
 fun highlightComposeColor(color: HighlightColor, dark: Boolean): Color = hexColor(highlightColor(color, dark))
+
+/** The colour as the page takes it. */
+fun Color.hex(): String = "#%06X".format(toArgb() and 0xFFFFFF)
 
 /** Text on a button in a reader theme's accent. */
 fun onAccent(t: Theme): Color = if (t.accent == "#FFD24A") STICKY_INK else Color.White

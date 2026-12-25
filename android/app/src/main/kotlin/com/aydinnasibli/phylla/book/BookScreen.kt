@@ -49,13 +49,14 @@ import com.aydinnasibli.phylla.cards.WideButton
 import com.aydinnasibli.phylla.core.engine.Manifest
 import com.aydinnasibli.phylla.core.library.BookEntry
 import com.aydinnasibli.phylla.core.library.BookStatus
+import com.aydinnasibli.phylla.core.library.KeptFilter
 import com.aydinnasibli.phylla.core.library.isFinished
 import com.aydinnasibli.phylla.core.library.sortBooks
 import com.aydinnasibli.phylla.core.library.spineHeight
 import com.aydinnasibli.phylla.core.reader.formatBytes
 import com.aydinnasibli.phylla.core.reader.formatLongDate
 import com.aydinnasibli.phylla.core.reader.formatMinutes
-import com.aydinnasibli.phylla.core.reader.hasNote
+import com.aydinnasibli.phylla.core.library.hasNote
 import com.aydinnasibli.phylla.core.reader.pickLanguage
 import com.aydinnasibli.phylla.core.reader.plural
 import com.aydinnasibli.phylla.friends.Friends
@@ -228,7 +229,8 @@ private fun About(book: BookEntry, manifest: Manifest?, c: AppColors) {
     }
     if (together != null) {
         val ahead = Friends.notesOf(together.id).count { it.locked }
-        RuleRow("people-outline", "With ${withWhom(together)}", c, if (ahead > 0) "${plural(ahead, "note", "notes")} ahead" else "", onClick = { Nav.pushOnce(Route.Together(together.id)) })
+        val news = Friends.newIn(together.id).size
+        RuleRow("people-outline", "With ${withWhom(together)}", c, if (news > 0) plural(news, "new comment", "new comments") else if (ahead > 0) "${plural(ahead, "note", "notes")} ahead" else "", onClick = { Nav.pushOnce(Route.Together(together.id)) })
         Rule(c)
     }
     if (finished) {
@@ -241,9 +243,9 @@ private fun About(book: BookEntry, manifest: Manifest?, c: AppColors) {
     }
     RuleRow("time-outline", "Time read", c, if (timeMs >= 30_000) formatMinutes(timeMs / 60_000) else "None yet")
     Rule(c)
-    RuleRow("pencil-outline", "Highlights", c, if (notes > 0) "${ann.highlights.size}, ${plural(notes, "note", "notes")}" else "${ann.highlights.size}")
+    RuleRow("pencil-outline", "Highlights", c, if (notes > 0) "${ann.highlights.size}, ${plural(notes, "note", "notes")}" else "${ann.highlights.size}", onClick = if (ann.highlights.isEmpty()) null else ({ Nav.pushOnce(Route.Notes(id, KeptFilter.ALL)) }))
     Rule(c)
-    RuleRow("bookmark-outline", "Bookmarks", c, "${ann.bookmarks.size}")
+    RuleRow("bookmark-outline", "Bookmarks", c, "${ann.bookmarks.size}", onClick = if (ann.bookmarks.isEmpty()) null else ({ Nav.pushOnce(Route.Notes(id, KeptFilter.BOOKMARKS)) }))
     Rule(c)
     RuleRow("calendar-outline", "Last opened", c, date(book.openedAt))
     Rule(c)

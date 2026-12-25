@@ -1,8 +1,8 @@
 import PhyllaCore
 import SwiftUI
 
-// Reading together, in the book: friends' notes drawn on the page, a chip
-// when the page has one, everyone's progress, and leaving a note.
+// Reading together, in the book: friends' highlights and notes drawn on the
+// page, a chip when the page has one, and everyone's progress.
 
 /// A friend's note or highlight, or this person's own note, where it is in this copy of the book.
 struct PlacedNote: Equatable {
@@ -86,15 +86,45 @@ struct PlacedNote: Equatable {
     }
 }
 
+/// What a mark on the page stands for, as its id there.
+enum Marked {
+    /// One's own highlight.
+    case mine(String)
+    /// A friend's highlight, or a note.
+    case theirs(reading: String, note: String)
+
+    init?(_ id: String) {
+        let parts = id.split(separator: ":").map(String.init)
+        if parts.count == 2, parts[0] == "m" { self = .mine(parts[1]) } else if parts.count == 3, parts[0] == "f" { self = .theirs(reading: parts[1], note: parts[2]) } else { return nil }
+    }
+}
+
+/// A highlight of one's own: a line under it and a mark in the margin when something is written on it. `said`: the comments on it.
+func ownMark(_ h: Highlight, _ theme: Theme, _ said: [Comment]) -> Mark {
+    let line = highlightLine(h.color, dark: theme.dark)
+    let badge = !said.isEmpty ? PageBadge(text: "\(said.count)", color: theme.text, ink: theme.bg) : hasNote(h) ? PageBadge(text: "", color: line, ink: theme.bg) : nil
+    return Mark(s: h.s, e: h.e, color: highlightColor(h.color, dark: theme.dark), id: "m:\(h.id)", line: badge != nil ? line : nil, badge: badge)
+}
+
 /// Friends' passages, as drawable marks per block, under the highlights.
 func marksOf(_ placed: [PlacedNote], _ theme: Theme) -> [Int: [Mark]] {
+    let friends = Friends.shared
     var out: [Int: [Mark]] = [:]
     for p in placed where p.at.endB >= p.at.b {
+        let n = p.note
         // Paler than this reader's own.
-        let color = p.note.kind == .highlight ? highlightColor(p.note.color, dark: theme.dark) + "99" : theme.accent + "2A"
+        let color = n.kind == .highlight ? highlightColor(n.color, dark: theme.dark) + "99" : theme.accent + "2A"
+        let said = n.ref.map { friends.commentsOn(p.reading, n.by, $0).count } ?? 0
+        let face = String(format: "#%06X", coverColor(n.by))
+        let badge: PageBadge? =
+            said > 0 ? PageBadge(text: "\(said)", color: face, ink: "#FFFFFF")
+            : n.by == friends.meId ? nil : PageBadge(text: friends.nameOf(n.by).prefix(1).uppercased(), color: face, ink: "#FFFFFF")
         for b in p.at.b...p.at.endB {
             // The page stops at the paragraph's end.
-            out[b, default: []].append(Mark(s: b == p.at.b ? p.at.o : 0, e: b == p.at.endB ? p.at.endO : 1_000_000, color: color))
+            out[b, default: []].append(
+                Mark(
+                    s: b == p.at.b ? p.at.o : 0, e: b == p.at.endB ? p.at.endO : 1_000_000, color: color, id: "f:\(p.reading):\(n.id)",
+                    line: said > 0 ? highlightLine(n.color, dark: theme.dark) : nil, badge: b == p.at.endB ? badge : nil))
         }
     }
     return out
@@ -111,21 +141,51 @@ func chipLabel(_ here: [PlacedNote]) -> String {
 }
 
 /// The app's colours, taken from the bars' theme: the sheet as the page is, cards on it as the bars.
-private func colorsOf(_ t: ThemeColors) -> AppColors {
+func colorsOf(_ t: ThemeColors) -> AppColors {
     let base = t.dark ? AppColors.darkColors : .light
     return AppColors(
         bg: t.bg, card: t.chrome, elevated: t.bg, text: t.text, secondary: t.muted, border: t.border, accent: t.accent, accentText: t.accentText,
         danger: base.danger, dangerText: base.dangerText, chip: t.chrome, dark: t.dark)
 }
 
-/// Who else is reading the book, and the notes so far. `only`: just these notes (the page's).
+/// Something in the sheet's list: a friend's note or highlight, or a highlight of one's own that's talked about.
+private enum Entry: Identifiable {
+    case note(ReadingNote)
+    case own(Highlight, Double)
+
+    var id: String {
+        switch self {
+        case .note(let n): n.id
+        case .own(let h, _): "own:\(h.id)"
+        }
+    }
+
+    var at: Double {
+        switch self {
+        case .note(let n): n.at
+        case .own(_, let at): at
+        }
+    }
+}
+
+/// Who else is reading the book, and what's been said so far. `only`: just these notes (the page's).
+/// `own`: one's highlights in this copy, with how far in they are.
 struct TogetherSheet: View {
     let t: ThemeColors
     let together: TogetherInBook
+    let own: [(Highlight, Double)]
     let only: Set<String>?
+    let onThread: (HighlightThread) -> Void
     let onGo: (Located) -> Void
     @Environment(\.dismiss) private var dismiss
     private let friends = Friends.shared
+
+    private func entries(_ r: Reading) -> [Entry] {
+        let notes = friends.passagesOf(r.id).filter { !$0.locked && only?.contains($0.id) != false }.map(Entry.note)
+        guard only == nil, let me = friends.meId else { return notes.reversed() }
+        let said = own.filter { h, _ in !friends.commentsOn(r.id, me, h.id).isEmpty }.map { Entry.own($0, $1) }
+        return (notes + said).sorted { $0.at > $1.at }
+    }
 
     var body: some View {
         let c = colorsOf(t)
@@ -141,24 +201,19 @@ struct TogetherSheet: View {
             ScrollView {
                 VStack(alignment: .leading, spacing: 0) {
                     ForEach(readings) { r in
-                        let notes = friends.passagesOf(r.id)
+                        let entries = entries(r)
                         if only == nil {
                             if readings.count > 1 { SmallHeading(text: "With \(withWhom(r))", c: c) }
                             Card(c: c) { ForEach(r.members) { MemberRow(m: $0, c: c) } }
                         }
-                        ForEach(Array(notes.filter { !$0.locked && only?.contains($0.id) != false }.reversed())) { n in
-                            let at = placed.first { $0.note.id == n.id }?.at
-                            // Not found here, or in this edition not read up to yet: it waits.
-                            if at != nil || n.by == friends.meId {
-                                Card(c: c) { NoteLine(reading: r.id, n: n, c: c, onOpen: only != nil ? nil : at.map { at in { onGo(at) } }) }.padding(.top, 8)
-                            }
-                        }
+                        ForEach(entries) { e in entry(e, r, placed, c) }
                         if only == nil {
+                            let notes = friends.passagesOf(r.id)
                             let locked = notes.filter(\.locked)
                             if let next = locked.first { LockedLine(count: locked.count, at: next.at, c: c) }
-                            if notes.isEmpty {
-                                Text("Select some text and tap Share to leave a note or a reaction.").font(.app(16)).foregroundStyle(c.secondary)
-                                    .padding(.horizontal, 4).padding(.vertical, 12)
+                            if notes.isEmpty && entries.isEmpty {
+                                Text("Highlights you share show up here once they’re commented on, and your friends’ once you reach them.").font(.app(16))
+                                    .foregroundStyle(c.secondary).padding(.horizontal, 4).padding(.vertical, 12)
                             }
                         }
                     }
@@ -167,61 +222,32 @@ struct TogetherSheet: View {
             }
         }
     }
+
+    @ViewBuilder private func entry(_ e: Entry, _ r: Reading, _ placed: [PlacedNote], _ c: AppColors) -> some View {
+        switch e {
+        case .own(let h, let at):
+            let thread = HighlightThread(reading: r.id, owner: friends.meId ?? "", ref: h.id)
+            SharedHighlightCard(thread: thread, by: thread.owner, quote: h.text, color: h.color, at: percentText(at), c: c) { onThread(thread) }.padding(.top, 8)
+        case .note(let n):
+            let at = placed.first { $0.note.id == n.id }?.at
+            // Not found here, or in this edition not read up to yet: it waits.
+            if at != nil || n.by == friends.meId {
+                if n.kind == .highlight {
+                    let thread = n.ref.map { HighlightThread(reading: r.id, owner: n.by, ref: $0) }
+                    SharedHighlightCard(thread: thread, by: n.by, quote: n.quote ?? "", color: n.color, at: percentText(n.at), c: c) {
+                        if let thread { onThread(thread) } else if let at { onGo(at) }
+                    }
+                    .padding(.top, 8)
+                } else {
+                    Card(c: c) { NoteLine(reading: r.id, n: n, c: c, onOpen: only != nil ? nil : at.map { at in { onGo(at) } }) }.padding(.top, 8)
+                }
+            }
+        }
+    }
 }
 
-/// What to do with a passage selected in a book read together.
-struct PassageSheet: View {
-    let t: ThemeColors
-    let passage: Passage
-    let readings: [Reading]
-    let onQuote: () -> Void
-    @Environment(\.dismiss) private var dismiss
-    @State private var writing = false
-    @State private var text = ""
-    @State private var target = ""
-    @FocusState private var focused: Bool
-
-    var body: some View {
-        let c = colorsOf(t)
-        VStack(alignment: .leading, spacing: 14) {
-            Text(passage.quote).font(.quote(15)).foregroundStyle(c.secondary).lineLimit(3)
-            // The same book read in two groups: which one it's for.
-            if readings.count > 1 {
-                Picker("For", selection: $target) { ForEach(readings) { r in Text(withWhom(r)).tag(r.id) } }.tint(c.text)
-            }
-            if writing {
-                TextField("Opens when they get here", text: $text, axis: .vertical).font(.app(.body)).foregroundStyle(c.text).tint(c.text).lineLimit(3...8)
-                    .focused($focused).padding(12).background(c.card, in: RoundedRectangle(cornerRadius: 16))
-                WideButton(label: "Send", c: c) { if !text.trimmed.isEmpty { add(.note, String(text.prefix(2000))) } }
-            } else {
-                HStack(spacing: 8) {
-                    ForEach(REACTIONS, id: \.self) { r in
-                        Button {
-                            Haptics.light()
-                            add(.reaction, r)
-                        } label: {
-                            Text(r).font(.system(size: 24)).frame(maxWidth: .infinity, minHeight: 52).background(c.card, in: RoundedRectangle(cornerRadius: 16))
-                        }
-                        .buttonStyle(CardPress())
-                        .accessibilityLabel("React with \(r)")
-                    }
-                }
-                Card(c: c) {
-                    ActionLine(icon: "text.bubble", text: "Write a note", c: c) {
-                        writing = true
-                        focused = true
-                    }
-                    ActionLine(icon: "square.and.arrow.up", text: "Share as a quote", c: c, action: onQuote)
-                }
-            }
-            Spacer(minLength: 0)
-        }
-        .padding(20)
-        .onAppear { if target.isEmpty { target = readings.first?.id ?? "" } }
-    }
-
-    private func add(_ kind: ReadingNote.Kind, _ body: String) {
-        Friends.shared.addNote(target, kind, body, passage)
-        dismiss()
-    }
+/// With the same book read in two groups, asks which one it's for.
+func toReading(_ readings: [Reading], _ then: @escaping (String) -> Void) {
+    if readings.count == 1 { return then(readings[0].id) }
+    Alerts.alert("With whom?", nil, readings.map { r in AlertButton(withWhom(r)) { then(r.id) } } + [AlertButton("Cancel", .cancel)])
 }

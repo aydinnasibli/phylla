@@ -16,6 +16,8 @@ import com.aydinnasibli.phylla.core.library.isFinished
 import com.aydinnasibli.phylla.core.library.readJson
 import com.aydinnasibli.phylla.core.library.removeJson
 import com.aydinnasibli.phylla.core.library.saveJson
+import com.aydinnasibli.phylla.core.library.Highlight
+import com.aydinnasibli.phylla.core.social.Comment
 import com.aydinnasibli.phylla.core.social.FriendShelf
 import com.aydinnasibli.phylla.core.social.FriendsApi
 import com.aydinnasibli.phylla.core.social.FriendsError
@@ -23,23 +25,33 @@ import com.aydinnasibli.phylla.core.social.FriendsHome
 import com.aydinnasibli.phylla.core.social.FriendsSaved
 import com.aydinnasibli.phylla.core.social.HighlightShare
 import com.aydinnasibli.phylla.core.social.NOTE
-import com.aydinnasibli.phylla.core.social.Passage
+import com.aydinnasibli.phylla.core.social.REACTION
 import com.aydinnasibli.phylla.core.social.Reading
 import com.aydinnasibli.phylla.core.social.ReadingDetail
 import com.aydinnasibli.phylla.core.social.ReadingNote
 import com.aydinnasibli.phylla.core.social.ServerConfig
 import com.aydinnasibli.phylla.core.social.SessionStore
-import com.aydinnasibli.phylla.core.social.WaitingNote
+import com.aydinnasibli.phylla.core.social.WaitingComment
+import com.aydinnasibli.phylla.core.social.commentedOn
+import com.aydinnasibli.phylla.core.social.commentsIn
 import com.aydinnasibli.phylla.core.social.copyFor
 import com.aydinnasibli.phylla.core.social.highlightChanges
 import com.aydinnasibli.phylla.core.social.highlightKey
 import com.aydinnasibli.phylla.core.social.inviteCode
+import com.aydinnasibli.phylla.core.social.isShared
+import com.aydinnasibli.phylla.core.social.newComments
+import com.aydinnasibli.phylla.core.social.on
 import com.aydinnasibli.phylla.core.social.sharedHighlights
 import com.aydinnasibli.phylla.core.social.sharedShelf
 import com.aydinnasibli.phylla.core.social.shelfChanges
 import com.aydinnasibli.phylla.core.social.showCode
 import com.aydinnasibli.phylla.core.social.signInSecret
+import com.aydinnasibli.phylla.core.social.withDetail
+import com.aydinnasibli.phylla.core.social.withSeen
 import com.aydinnasibli.phylla.core.social.withShares
+import com.aydinnasibli.phylla.core.social.withWaiting
+import com.aydinnasibli.phylla.core.social.withoutComment
+import com.aydinnasibli.phylla.core.social.withoutOwnComments
 import com.aydinnasibli.phylla.nav.Nav
 import com.aydinnasibli.phylla.nav.Tab
 import com.aydinnasibli.phylla.platform.Share
@@ -106,6 +118,7 @@ object Friends {
     private var person = 0
     private var sending = false
     private val highlightLine = Mutex()
+    private val commentLine = Mutex()
     private var highlightsSoon: Job? = null
 
     @OptIn(ExperimentalCoroutinesApi::class)
@@ -212,6 +225,8 @@ object Friends {
             copies = s.copies.filterKeys { it in here },
             reached = s.reached.filterKeys { it in here },
             waiting = s.waiting.filter { it.reading in here },
+            commentsWaiting = s.commentsWaiting.filter { it.reading in here },
+            commentsSeen = s.commentsSeen.filterKeys { it in here },
             sent = if (h.me?.sharing == true) s.sent else null,
         )
         withShares(next, System.currentTimeMillis())
@@ -311,6 +326,7 @@ object Friends {
         sendNotes()
         syncShelf()
         syncHighlights()
+        sendComments()
     }
 
     /** The shelf changed: a book was read or finished, hidden or shown. */
@@ -428,6 +444,7 @@ object Friends {
                 // The server answers again: what was made while it didn't goes now.
                 sendNotes()
                 syncHighlights()
+                sendComments()
             }
         }
     }
@@ -448,19 +465,12 @@ object Friends {
     private fun heard(d: ReadingDetail) = change { s ->
         // Left meanwhile.
         if (s.home?.readings?.none { it.id == d.id } != false) return@change s
-        s.copy(
-            details = s.details + (d.id to d),
+        withDetail(s, d).copy(
             home = s.home?.copy(readings = s.home!!.readings.map { if (it.id == d.id) it.copy(members = d.members) else it }),
         )
     }
 
-    fun addNote(reading: String, kind: String, body: String, p: Passage) {
-        val me = meId ?: return
-        val n = ReadingNote(UUID.randomUUID().toString(), me, kind, body.trim(), p.quote, p.before, p.after, p.at, System.currentTimeMillis())
-        change { it.copy(waiting = it.waiting + WaitingNote(reading, n)) }
-        quietly { sendNotes() }
-    }
-
+    /** Notes an earlier version left waiting. */
     private suspend fun sendNotes() {
         // One at a time; a note added meanwhile is taken along.
         if (sending) return
@@ -496,7 +506,10 @@ object Friends {
 
     /** Turned on: ones made from now on. Turned off: the others no longer see any. */
     fun shareHighlights(reading: String, on: Boolean) {
-        change { it.copy(shares = it.shares + (reading to HighlightShare(on, System.currentTimeMillis(), clear = true)), highlightsTold = true) }
+        change { s ->
+            val next = s.copy(shares = s.shares + (reading to HighlightShare(on, System.currentTimeMillis(), clear = true)), highlightsTold = true)
+            withoutOwnComments(next, reading, meId)
+        }
         quietly { syncHighlights() }
     }
 
@@ -524,7 +537,7 @@ object Friends {
         } ?: return
         Alerts.alert(
             "Share your highlights?",
-            "You’re reading this book with ${withWhom(r)}. Highlights you make in it show up for them once they get that far. Notes you add to a highlight stay private. You can turn this off on the book’s page in Friends.",
+            "You’re reading this book with ${withWhom(r)}. Highlights you make in it show up for them once they get that far, and you can all comment on them. Notes only for you stay private. You can turn this off on the book’s page in Friends.",
             listOf(
                 AlertButton("Don’t share", ButtonStyle.CANCEL) { shareHighlights(r.id, false) },
                 AlertButton("Share") {
@@ -545,7 +558,7 @@ object Friends {
             val copy = copyOf(r, app.lib.books())
             // No copy here now: what was shared stays.
             if (copy == null && !share.clear) continue
-            val changes = highlightChanges(share, copy?.let { app.lib.annotations.get(it.id).highlights } ?: emptyList())
+            val changes = highlightChanges(share, copy?.let { app.lib.annotations.get(it.id).highlights } ?: emptyList(), commentedOn(saved, id))
             if (changes.none) continue
             val going = if (copy == null || changes.changed.isEmpty()) {
                 emptyList()
@@ -586,6 +599,90 @@ object Friends {
             change { s ->
                 val d = s.details[reading] ?: return@change s
                 s.copy(details = s.details + (reading to d.copy(notes = d.notes.filter { it.id != id })))
+            }
+        }
+    }
+
+    // ---------- comments on highlights ----------
+
+    fun commentsIn(reading: String): List<Comment> = commentsIn(saved, reading)
+
+    fun commentsOn(reading: String, owner: String, ref: String): List<Comment> = commentsIn(saved, reading).on(owner, ref)
+
+    /** The readings whose people see this highlight of one's own. */
+    fun sharedIn(book: String, h: Highlight): List<Reading> = readingsOf(book).filter { isShared(saved, it.id, h) }
+
+    /** What friends and this person said on one's own highlights, by highlight, wherever they're shared. */
+    fun commentsOnMine(): Map<String, List<Comment>> {
+        val me = meId ?: return emptyMap()
+        return saved.shares.keys.flatMap { commentsIn(saved, it) }.filter { it.owner == me }.groupBy { it.ref }
+    }
+
+    fun commentsOnMine(ref: String): List<Comment> = commentsOnMine()[ref] ?: emptyList()
+
+    fun newIn(reading: String): List<Comment> = newComments(saved, reading, meId)
+
+    fun seen(reading: String, comments: List<Comment>) = change { withSeen(it, reading, comments.map { c -> c.id }) }
+
+    fun addComment(reading: String, owner: String, ref: String, body: String, kind: String = NOTE) {
+        val me = meId ?: return
+        val c = Comment(UUID.randomUUID().toString(), me, owner, ref, kind, body.trim(), System.currentTimeMillis())
+        change { withWaiting(it, WaitingComment(reading, c)) }
+        quietly {
+            // The highlight goes first: a comment is on one the server has.
+            if (owner == me) syncHighlights()
+            sendComments()
+        }
+    }
+
+    /** One reaction each: another takes its place, the same again takes it back. */
+    fun react(reading: String, owner: String, ref: String, emoji: String) {
+        val had = commentsOn(reading, owner, ref).firstOrNull { it.by == meId && it.kind == REACTION }
+        if (had?.body == emoji) deleteComment(reading, had.id) else addComment(reading, owner, ref, emoji, REACTION)
+    }
+
+    fun deleteComment(reading: String, id: String) {
+        val unsent = saved.commentsWaiting.any { it.comment.id == id }
+        val gone = { change { withoutComment(it, reading, id) } }
+        if (!unsent) {
+            act {
+                ask { it.deleteComment(id) }
+                gone()
+            }
+            return
+        }
+        gone()
+        // It may be on its way already.
+        quietly {
+            ask { it.deleteComment(id) }
+            gone()
+        }
+    }
+
+    private suspend fun sendComments() = commentLine.withLock {
+        val tried = mutableSetOf<String>()
+        while (true) {
+            val w = saved.commentsWaiting.firstOrNull { it.comment.id !in tried } ?: return@withLock
+            tried += w.comment.id
+            val drop = { change { s -> s.copy(commentsWaiting = s.commentsWaiting.filter { it.comment.id != w.comment.id }) } }
+            if (w.comment.owner == meId && w.comment.ref !in (saved.shares[w.reading]?.sent ?: emptyMap())) {
+                // Deleted meanwhile; else it's still to be sent.
+                val copy = reading(w.reading)?.let { copyOf(it, app.lib.books()) }
+                if (copy != null && app.lib.annotations.get(copy.id).highlights.none { it.id == w.comment.ref }) drop()
+                continue
+            }
+            try {
+                heard(ask { it.addComment(w) })
+                drop()
+            } catch (e: FriendsError) {
+                when (e.kind) {
+                    FriendsError.Kind.REFUSED -> {
+                        drop()
+                        Alerts.alert(if (w.comment.kind == REACTION) "Your reaction wasn’t sent" else "Your comment wasn’t sent", e.message)
+                    }
+                    FriendsError.Kind.TROUBLE -> {}
+                    else -> return@withLock
+                }
             }
         }
     }

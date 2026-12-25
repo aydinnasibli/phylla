@@ -1,6 +1,7 @@
 // Touches on the page. Page mode: a swipe turns the page (following the
 // finger), a tap on an edge turns it too, a tap in the middle opens the menu.
-// Scroll mode: the WebView scrolls itself; a tap opens the menu. A long press
+// Scroll mode: the WebView scrolls itself; a tap opens the menu. A tap on a
+// highlight opens that instead. A long press
 // selects the word under the finger (selection.ts): moving on without lifting
 // it takes in more words, and the selection's handles move its ends. With text
 // selected, a tap only ends the selection. With the highlight tool, touches
@@ -9,6 +10,7 @@
 import { TAP_SLOP, swipeOutcome, tapZone } from './gestures';
 import { send } from './bridge';
 import { type Handle, clearSelection, dragTo, extendTo, grab, handleAt, letGo, selectWordAt, selected } from './selection';
+import { idsAt } from './marks';
 import { charAtScreen, pointAtScreen } from './text';
 
 export interface TouchTarget {
@@ -199,6 +201,8 @@ export function handleTouches(target: () => TouchTarget, marking: () => boolean)
     if (!tap) return;
     const link = linkAt(e.target);
     if (link) return send({ t: 'link', target: link.dataset.link! });
+    const ids = idsAt(p.clientX, p.clientY);
+    if (ids.length) return send({ t: 'openMark', ids });
     if (t.mode === 'scroll') return send({ t: 'tap' });
     const zone = tapZone(p.clientX, window.innerWidth);
     if (zone === 'prev') t.turn(t.tapForward ? 1 : -1);

@@ -165,18 +165,6 @@ func passageWord(_ notes: [ReadingNote]) -> String {
     return highlights == 0 ? "notes" : highlights == notes.count ? "highlights" : "notes and highlights"
 }
 
-/// A passage highlighted, beside the highlighter's colour.
-struct HighlightedText: View {
-    let n: ReadingNote
-    let c: AppColors
-
-    var body: some View {
-        // Bright on dark too: a thin bar in the page's dark colours is hard to tell apart.
-        Text(n.quote ?? "").font(.quote(16)).foregroundStyle(c.text).lineLimit(6).padding(.leading, 14)
-            .overlay(alignment: .leading) { Color(hex: highlightColor(n.color, dark: false)).frame(width: 4) }
-    }
-}
-
 /// A switch with what it does under its name.
 struct SwitchRow: View {
     let title: String
@@ -220,16 +208,12 @@ struct NoteLine: View {
     private var text: some View {
         VStack(alignment: .leading, spacing: 5) {
             HStack {
-                Text(friends.nameOf(n.by) + (n.kind == .reaction ? "  \(n.body ?? "")" : n.kind == .highlight ? " highlighted" : "")).font(.app(15, .semibold)).foregroundStyle(c.text)
+                Text(friends.nameOf(n.by) + (n.kind == .reaction ? "  \(n.body ?? "")" : "")).font(.app(15, .semibold)).foregroundStyle(c.text)
                 Spacer(minLength: 8)
                 Text(friends.isWaiting(n.id) ? "Not sent yet" : percentText(n.at)).font(.app(15)).foregroundStyle(c.secondary)
             }
-            if n.kind == .highlight {
-                HighlightedText(n: n, c: c)
-            } else {
-                if n.kind != .reaction { Text(n.body ?? "").font(.app(19, .semibold)).foregroundStyle(c.text) }
-                Text("“\(n.quote ?? "")”").font(.quote(15)).foregroundStyle(c.secondary).lineLimit(3)
-            }
+            if n.kind == .note { Text(n.body ?? "").font(.app(19, .semibold)).foregroundStyle(c.text) }
+            Text("“\(n.quote ?? "")”").font(.quote(15)).foregroundStyle(c.secondary).lineLimit(3)
         }
         .multilineTextAlignment(.leading)
         .frame(maxWidth: .infinity, alignment: .leading)
@@ -250,14 +234,25 @@ struct NoteMenu<Face: View>: View {
             if n.by == friends.meId {
                 Button(role: .destructive) { friends.deleteNote(reading, n.id) } label: { Label("Delete \(what)", systemImage: "trash") }
             } else {
-                let name = friends.nameOf(n.by)
-                Button { report(n.by, name, n.kind == .highlight ? nil : n.id) } label: { Label("Report this \(what)", systemImage: "exclamationmark.bubble") }
-                Button(role: .destructive) { confirmBlock(n.by, name) } label: { Label("Block \(name)", systemImage: "hand.raised") }
+                ReportButtons(by: n.by, what: what, id: n.kind == .highlight ? nil : n.id)
             }
         } label: {
             face()
         }
         .accessibilityLabel("More")
+    }
+}
+
+/// `id`: what's reported, if the server can look it up.
+struct ReportButtons: View {
+    let by: String
+    let what: String
+    let id: String?
+
+    var body: some View {
+        let name = Friends.shared.nameOf(by)
+        Button { report(by, name, id) } label: { Label("Report this \(what)", systemImage: "exclamationmark.bubble") }
+        Button(role: .destructive) { confirmBlock(by, name) } label: { Label("Block \(name)", systemImage: "hand.raised") }
     }
 }
 

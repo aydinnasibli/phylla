@@ -32,7 +32,7 @@ import com.aydinnasibli.phylla.cards.QuoteCards
 import com.aydinnasibli.phylla.cards.WideButton
 import com.aydinnasibli.phylla.core.reader.formatLongDate
 import com.aydinnasibli.phylla.core.reader.formatMinutes
-import com.aydinnasibli.phylla.core.reader.hasNote
+import com.aydinnasibli.phylla.core.library.hasNote
 import com.aydinnasibli.phylla.nav.Nav
 import com.aydinnasibli.phylla.ui.Feedback
 import com.aydinnasibli.phylla.ui.QuoteCard

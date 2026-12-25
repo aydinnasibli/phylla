@@ -36,7 +36,7 @@ struct FinishedView: View {
                 TileGrid(
                     tiles: [
                         ("Time read", timeMs >= 30_000 ? formatMinutes(timeMs / 60_000) : "—"), ("Highlights", "\(lines.count)"),
-                        ("Notes", "\(lines.filter(LibraryActions.hasNote).count)"),
+                        ("Notes", "\(lines.filter(hasNote).count)"),
                     ], c: c
                 )
                 .padding(.top, 24)
@@ -57,6 +57,6 @@ struct FinishedView: View {
     }
 
     private func row(_ h: Highlight, _ c: AppColors) -> some View {
-        QuoteCard(color: highlightSwiftColor(h.color, dark: c.dark), text: h.text, note: LibraryActions.hasNote(h) ? h.note : nil, under: h.chapter ?? "", c: c)
+        QuoteCard(color: highlightSwiftColor(h.color, dark: c.dark), text: h.text, note: hasNote(h) ? h.note : nil, under: h.chapter ?? "", c: c)
     }
 }

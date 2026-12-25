@@ -1,6 +1,7 @@
 // Port of test/pageNumbers.test.ts.
 package com.aydinnasibli.phylla.core.reader
 
+import com.aydinnasibli.phylla.core.engine.Position
 import com.aydinnasibli.phylla.core.engine.jsRound
 import kotlin.math.abs
 import kotlin.math.ceil
@@ -188,6 +189,14 @@ class PageNumbersTest {
     @Test
     fun `the slider shows the page you are on, and the first and last at its ends`() {
         // Page 23 of 5698 at 0.3% (the front pages hold less text than most).
+        val (a, m, z) = listOf(Position(1, 5), Position(2, 0), Position(2, 40))
+        assertEquals(7, pageBeside(8, m, a, z, 7, 7))
+        assertEquals(7, pageBeside(7, z, a, z, 7, 7))
+        assertEquals(9, pageBeside(9, z, a, z, 7, 7))
+        assertEquals(7, pageBeside(9, a, m, z, 7, 7))
+        assertEquals(4, pageBeside(4, a, m, z, 7, 7))
+        assertEquals(8, pageBeside(8, m, a, z, 7, 8))
+        assertEquals(7, pageBeside(5, z, a, null, 7, 7))
         assertEquals(23, pageAtFraction(0.003, 0.003, 23, 5698))
         assertEquals(24, pageAtFraction(0.0031, 0.003, 23, 5698))
         assertEquals(12, pageAtFraction(0.0015, 0.003, 23, 5698))

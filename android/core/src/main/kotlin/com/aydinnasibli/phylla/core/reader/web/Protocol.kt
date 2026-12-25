@@ -96,7 +96,21 @@ data class PageSetup(
 )
 
 /** A background mark, in drawn offsets of block `b`. */
-data class PageMark(val b: Int, val s: Int, val e: Int, val color: String)
+data class PageMark(
+    val b: Int,
+    val s: Int,
+    val e: Int,
+    val color: String,
+    /** A tap on it is told (OpenMark) instead of turning the page. */
+    val id: String? = null,
+    /** A line under it, in this colour: it has something written on it. */
+    val line: String? = null,
+    /** Drawn in the margin beside its last line. */
+    val badge: PageBadge? = null,
+)
+
+/** A round badge in the margin: an initial or a number, or (no text) a small note. */
+data class PageBadge(val text: String, val color: String, val ink: String)
 
 sealed interface ToPage {
     /** Settings changed (or first time): lay everything out again and show `target`. */
@@ -179,6 +193,8 @@ sealed interface FromPage {
     /** Text selected (whole words not required: its handles move by characters). `end` is exclusive. */
     data class Selection(val start: DrawnPoint, val end: DrawnPoint, val startCaret: PageCaret, val endCaret: PageCaret) : FromPage
     data object NoSelection : FromPage
+    /** A tap on marks that have an id: theirs, the one on top first. */
+    data class OpenMark(val ids: List<String>) : FromPage
     /** The highlight tool: a tap on text (null: off the text). */
     data class MarkTap(val at: DrawnPoint?) : FromPage
     /** The highlight tool: dragged from `from` to `to`; nulls = cancelled; `done` when lifted. */
@@ -249,7 +265,12 @@ object PageJson {
         s.lang?.let { str("lang", it) }
     }
 
-    private fun toJson(m: PageMark): JsonObject = buildJsonObject { num("b", m.b); num("s", m.s); num("e", m.e); str("color", m.color) }
+    private fun toJson(m: PageMark): JsonObject = buildJsonObject {
+        num("b", m.b); num("s", m.s); num("e", m.e); str("color", m.color)
+        m.id?.let { str("id", it) }
+        m.line?.let { str("line", it) }
+        m.badge?.let { put("badge", buildJsonObject { str("text", it.text); str("color", it.color); str("ink", it.ink) }) }
+    }
 
     private fun chunks(cs: List<Chunk>) = JsonArray(cs.map { toJson(it) })
     private fun ints(xs: List<Int>) = JsonArray(xs.map { JsonPrimitive(it) })
@@ -305,6 +326,7 @@ object PageJson {
                 put("startCaret", toJson(m.startCaret)); put("endCaret", toJson(m.endCaret))
             }
             FromPage.NoSelection -> str("t", "noSelection")
+            is FromPage.OpenMark -> { str("t", "openMark"); put("ids", JsonArray(m.ids.map { JsonPrimitive(it) })) }
             is FromPage.MarkTap -> { str("t", "markTap"); put("at", point(m.at)) }
             is FromPage.MarkDrag -> { str("t", "markDrag"); put("from", point(m.from)); put("to", point(m.to)); bool("done", m.done) }
             is FromPage.Error -> { str("t", "error"); str("message", m.message) }
@@ -356,7 +378,13 @@ object PageJson {
     )
 
     private fun markList(a: JsonArray?): List<PageMark> =
-        a?.map { (it as JsonObject).let { m -> PageMark(m.need("b"), m.need("s"), m.need("e"), m.needString("color")) } } ?: error("no marks")
+        a?.map {
+            val m = it as JsonObject
+            PageMark(
+                m.need("b"), m.need("s"), m.need("e"), m.needString("color"), m.string("id"), m.string("line"),
+                m.obj("badge")?.let { b -> PageBadge(b.needString("text"), b.needString("color"), b.needString("ink")) },
+            )
+        } ?: error("no marks")
 
     private fun toPage(o: JsonObject): ToPage? = when (o.string("t")) {
         "setup" -> ToPage.Setup(setup(o.obj("setup") ?: error("no setup")), target(o.obj("target") ?: error("no target")), o.needString("key"))
@@ -411,6 +439,7 @@ object PageJson {
             caret(o.obj("endCaret")),
         )
         "noSelection" -> FromPage.NoSelection
+        "openMark" -> FromPage.OpenMark(o.arr("ids")?.map { (it as JsonPrimitive).content } ?: error("no ids"))
         "markTap" -> FromPage.MarkTap(point(o.obj("at")))
         "markDrag" -> FromPage.MarkDrag(point(o.obj("from")), point(o.obj("to")), o.needFlag("done"))
         "error" -> FromPage.Error(o.string("message") ?: "")
