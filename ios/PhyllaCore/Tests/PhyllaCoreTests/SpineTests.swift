@@ -46,12 +46,12 @@ private func book(_ id: String, _ percent: Double?, _ opened: Double = 0) -> Boo
         #expect(g.finished.map(\.id) == ["done"])
     }
 
-    @Test func theReadersBarsAreCreamOrNavyAndTintedPagesKeepTheirs() {
-        #expect(THEMES[.light]!.bars.chrome == "#F6F5F2")
-        #expect(THEMES[.black]!.bars.chrome == "#14233D")
+    @Test func theReadersBarsAreCreamOrOliveAndTintedPagesKeepTheirs() {
+        #expect(THEMES[.light]!.bars.chrome == "#FBF4E2")
+        #expect(THEMES[.black]!.bars.chrome == "#1D1F16")
         #expect(THEMES[.sepia]!.bars == THEMES[.sepia]!)
         let mine = customTheme("#E6EEF7", "#000000")
         #expect(mine.bars.chrome == mine.chrome)
-        #expect(mine.bars.accent == "#C4371F")
+        #expect(mine.bars.accent == "#2F6B3F")
     }
 }

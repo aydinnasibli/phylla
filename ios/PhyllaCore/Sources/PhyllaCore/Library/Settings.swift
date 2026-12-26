@@ -107,23 +107,24 @@ public struct Theme: Sendable, Equatable {
     public var accent: String
     public var dark: Bool
 
-    /// The bars and sheets over a page in this theme: the app's cream or navy
+    /// The bars and sheets over a page in this theme: the app's cream or olive
     /// around white, paper and dark pages; a tinted page keeps bars in its own tint.
     public var bars: Theme {
         if self == THEMES[.light] || self == THEMES[.paper] {
-            return Theme(bg: "#FFFFFF", text: "#14233D", muted: "#565B6B", chrome: "#F6F5F2", border: "#CFC9BA", accent: BARS_RED, dark: false)
+            return Theme(bg: "#FFFDF7", text: "#23301F", muted: "#5F634D", chrome: "#FBF4E2", border: "#D8C9A0", accent: BARS_GREEN, dark: false)
         }
         if dark && THEMES.values.contains(self) {
-            return Theme(bg: "#0B1629", text: "#EAF2FB", muted: "#B0C4DE", chrome: "#14233D", border: "#3E5A85", accent: BARS_YELLOW, dark: true)
+            return Theme(bg: "#12130D", text: "#F6EFDC", muted: "#BDB69D", chrome: "#1D1F16", border: "#57543F", accent: BARS_PALE_GREEN, dark: true)
         }
         var t = self
-        if self != THEMES[.sepia] && self != THEMES[.mint] { t.accent = dark ? BARS_YELLOW : BARS_RED }
+        if self != THEMES[.sepia] && self != THEMES[.mint] { t.accent = dark ? BARS_PALE_GREEN : BARS_GREEN }
         return t
     }
 }
 
-private let BARS_RED = "#C4371F"
-private let BARS_YELLOW = "#FFD24A"
+private let BARS_GREEN = "#2F6B3F"
+/// The bars' accent on dark: what's written on it is ink, not white.
+public let BARS_PALE_GREEN = "#A9CF8F"
 
 public let THEMES: [ThemeName: Theme] = [
     .light: Theme(bg: "#FFFFFF", text: "#1B1B1B", muted: "#6E6E73", chrome: "#F2F2F7", border: "#D1D1D6", accent: "#2F6FEB", dark: false),

@@ -40,11 +40,11 @@ private struct Palette {
     let chip: Color
 
     init(_ dark: Bool) {
-        bg = dark ? Self.rgb(0x0B1629) : Self.rgb(0xFFFFFF)
-        text = dark ? Self.rgb(0xEAF2FB) : Self.rgb(0x14233D)
-        secondary = dark ? Self.rgb(0xB0C4DE) : Self.rgb(0x565B6B)
-        accent = dark ? Self.rgb(0xFFD24A) : Self.rgb(0xC4371F)
-        chip = dark ? Self.rgb(0x26395A) : Self.rgb(0xE8E5DE)
+        bg = dark ? Self.rgb(0x12130D) : Self.rgb(0xFFFDF7)
+        text = dark ? Self.rgb(0xF6EFDC) : Self.rgb(0x23301F)
+        secondary = dark ? Self.rgb(0xBDB69D) : Self.rgb(0x5F634D)
+        accent = dark ? Self.rgb(0xA9CF8F) : Self.rgb(0x2F6B3F)
+        chip = dark ? Self.rgb(0x38392A) : Self.rgb(0xEFE5CB)
     }
 
     static func rgb(_ v: UInt32) -> Color { Color(red: Double(v >> 16 & 0xFF) / 255, green: Double(v >> 8 & 0xFF) / 255, blue: Double(v & 0xFF) / 255) }

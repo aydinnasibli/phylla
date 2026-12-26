@@ -143,20 +143,22 @@ data class Theme(
     val dark: Boolean,
 ) {
     /**
-     * The bars and sheets over a page in this theme: the app's cream or navy
+     * The bars and sheets over a page in this theme: the app's cream or olive
      * around white, paper and dark pages; a tinted page keeps bars in its own tint.
      */
     val bars: Theme
         get() = when {
-            this == THEMES[ThemeName.LIGHT] || this == THEMES[ThemeName.PAPER] -> Theme("#FFFFFF", "#14233D", "#565B6B", "#F6F5F2", "#CFC9BA", BARS_RED, false)
-            dark && THEMES.containsValue(this) -> Theme("#0B1629", "#EAF2FB", "#B0C4DE", "#14233D", "#3E5A85", BARS_YELLOW, true)
+            this == THEMES[ThemeName.LIGHT] || this == THEMES[ThemeName.PAPER] -> Theme("#FFFDF7", "#23301F", "#5F634D", "#FBF4E2", "#D8C9A0", BARS_GREEN, false)
+            dark && THEMES.containsValue(this) -> Theme("#12130D", "#F6EFDC", "#BDB69D", "#1D1F16", "#57543F", BARS_PALE_GREEN, true)
             this == THEMES[ThemeName.SEPIA] || this == THEMES[ThemeName.MINT] -> this
-            else -> copy(accent = if (dark) BARS_YELLOW else BARS_RED)
+            else -> copy(accent = if (dark) BARS_PALE_GREEN else BARS_GREEN)
         }
 }
 
-private const val BARS_RED = "#C4371F"
-private const val BARS_YELLOW = "#FFD24A"
+private const val BARS_GREEN = "#2F6B3F"
+
+/** The bars' accent on dark: what's written on it is ink, not white. */
+const val BARS_PALE_GREEN = "#A9CF8F"
 
 val THEMES: Map<ThemeName, Theme> = mapOf(
     ThemeName.LIGHT to Theme("#FFFFFF", "#1B1B1B", "#6E6E73", "#F2F2F7", "#D1D1D6", "#2F6FEB", false),

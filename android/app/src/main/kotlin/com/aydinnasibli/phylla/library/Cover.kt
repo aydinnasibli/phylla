@@ -54,7 +54,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
 private const val AUTHOR_LINE = 15f
-private val PALETTE = listOf(0xFF1B4F8F, 0xFFC4371F, 0xFF0E7C86, 0xFF2F6B4F, 0xFF6A2F74, 0xFFA92C50, 0xFFB4581A, 0xFF3A3644).map { Color(it) }
+private val PALETTE = listOf(0xFF3A5A78, 0xFFB4502E, 0xFF2C7468, 0xFF3F6B43, 0xFF6A4A6B, 0xFF96404F, 0xFF8C5A2B, 0xFF3B3A32).map { Color(it) }
 
 /** How far a generated cover's text sits in from its padding, clear of the spine. */
 private const val TEXT_INSET = 4f

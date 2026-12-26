@@ -4,7 +4,7 @@ import Foundation
 // colour, and always as tall as last time. The same numbers on both phones.
 
 /// The app's ink: text, and the dark half of what can be read on a colour.
-public let INK = 0x14233D
+public let INK = 0x23301F
 
 /// A long novel (about 1.2 million characters) is as wide as a spine gets.
 private let CHARS_PER_POINT = 14_300.0

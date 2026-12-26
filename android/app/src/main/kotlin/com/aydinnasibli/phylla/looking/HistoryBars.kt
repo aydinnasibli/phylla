@@ -40,7 +40,7 @@ import kotlin.math.roundToInt
 /** `label` goes under the board (empty: none). `now`: today, or this month. */
 data class Bar(val label: String, val ms: Double, val now: Boolean = false)
 
-private val COLORS = listOf(0xF0AFC0, 0x2F6B4F, 0xC4371F, 0xEDBE52, 0x0E7C86, 0x1B4F8F, 0xD9632A)
+private val COLORS = listOf(0xF2C4A8, 0x3F6B43, 0xB4502E, 0xEBC35A, 0x2C7468, 0x3A5A78, 0xE08A4A)
 
 /** Minutes, or hours once there are many: "48", "2.5 h". */
 private fun short(ms: Double): String {

@@ -1,9 +1,9 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <color name="launch_background">#14233D</color>
-    <color name="widget_card">#0B1629</color>
-    <color name="widget_text">#EAF2FB</color>
-    <color name="widget_secondary">#B0C4DE</color>
-    <color name="widget_track">#26395A</color>
-    <color name="widget_accent">#FFD24A</color>
+    <color name="launch_background">#1D1F16</color>
+    <color name="widget_card">#12130D</color>
+    <color name="widget_text">#F6EFDC</color>
+    <color name="widget_secondary">#BDB69D</color>
+    <color name="widget_track">#38392A</color>
+    <color name="widget_accent">#A9CF8F</color>
 </resources>

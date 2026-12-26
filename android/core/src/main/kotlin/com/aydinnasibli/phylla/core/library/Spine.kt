@@ -8,7 +8,7 @@ import kotlin.math.floor
 import kotlin.math.pow
 
 /** The app's ink: text, and the dark half of what can be read on a colour. */
-const val INK = 0x14233D
+const val INK = 0x23301F
 
 /** A long novel (about 1.2 million characters) is as wide as a spine gets. */
 private const val CHARS_PER_POINT = 14_300.0

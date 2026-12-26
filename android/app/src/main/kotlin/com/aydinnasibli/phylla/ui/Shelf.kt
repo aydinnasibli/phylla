@@ -60,6 +60,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.zIndex
+import com.aydinnasibli.phylla.core.library.INK
 import com.aydinnasibli.phylla.core.library.bandOn
 import com.aydinnasibli.phylla.core.library.spineTextSize
 import com.aydinnasibli.phylla.core.library.spineTwoLines
@@ -108,7 +109,7 @@ fun Shelf(c: AppColors, modifier: Modifier = Modifier, height: Dp = SPINE_SHELF,
 }
 
 /** The thin line around every book: it keeps pale ones off a pale wall. */
-fun Modifier.bookEdge(radius: Dp = 3.dp): Modifier = border(1.dp, Color(0xFF14233D).copy(alpha = 0.16f), RoundedCornerShape(radius))
+fun Modifier.bookEdge(radius: Dp = 3.dp): Modifier = border(1.dp, rgb(INK).copy(alpha = 0.16f), RoundedCornerShape(radius))
 
 /** Laid out on its side, reading downwards. */
 private fun Modifier.sideways(): Modifier = layout { measurable, constraints ->
@@ -147,6 +148,9 @@ fun Spine(title: String, width: Dp, height: Dp, color: Int, modifier: Modifier =
 /** A bookmark's ribbon, on a page and in lists. */
 val RIBBON_RED = Color(0xFFC4371F)
 
+/** The ribbon of a book that's been started, other than the current one. */
+private val RIBBON_YELLOW = Color(0xFFE9B44C)
+
 val RibbonShape = GenericShape { size, _ ->
     lineTo(size.width, 0f)
     lineTo(size.width, size.height)
@@ -164,13 +168,13 @@ fun BoxScope.Ribbon(percent: Double, c: AppColors, first: Boolean) {
             .padding(end = 10.dp)
             .offset(y = RIBBON_LENGTH)
             .size(36.dp, RIBBON_LENGTH)
-            .background(if (first) c.ribbon else RIBBON_RED, RibbonShape)
+            .background(if (first) c.ribbon else RIBBON_YELLOW, RibbonShape)
             .padding(bottom = 5.dp)
             .clearAndSetSemantics {},
         contentAlignment = Alignment.Center,
     ) {
         // A book just begun is not at 0%.
-        Text("${maxOf(1, (percent * 100).roundToInt())}%", color = if (first) c.ribbonText else Color.White, fontSize = drawnSp(13.0), fontWeight = FontWeight.Bold)
+        Text("${maxOf(1, (percent * 100).roundToInt())}%", color = if (first) c.ribbonText else rgb(INK), fontSize = drawnSp(13.0), fontWeight = FontWeight.Bold)
     }
 }
 

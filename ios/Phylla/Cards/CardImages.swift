@@ -34,7 +34,7 @@ enum CardStyle: String, CaseIterable {
 
     func background(_ bookId: String) -> UIColor {
         switch self {
-        case .paper: UIColor(hex: "#F6F5F2")
+        case .paper: UIColor(hex: "#FBF4E2")
         case .blue: UIColor(hex: "#2568EA")
         case .night: UIColor(hex: "#111113")
         case .book: UIColor(hex: String(format: "#%06X", coverColor(bookId)))

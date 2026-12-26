@@ -49,12 +49,12 @@ class SpineTest {
     }
 
     @Test
-    fun `the reader's bars are cream or navy, and tinted pages keep theirs`() {
-        assertEquals("#F6F5F2", THEMES.getValue(ThemeName.LIGHT).bars.chrome)
-        assertEquals("#14233D", THEMES.getValue(ThemeName.BLACK).bars.chrome)
+    fun `the reader's bars are cream or olive, and tinted pages keep theirs`() {
+        assertEquals("#FBF4E2", THEMES.getValue(ThemeName.LIGHT).bars.chrome)
+        assertEquals("#1D1F16", THEMES.getValue(ThemeName.BLACK).bars.chrome)
         assertEquals(THEMES.getValue(ThemeName.SEPIA), THEMES.getValue(ThemeName.SEPIA).bars)
         val mine = customTheme("#E6EEF7", "#000000")
         assertEquals(mine.chrome, mine.bars.chrome)
-        assertEquals("#C4371F", mine.bars.accent)
+        assertEquals("#2F6B3F", mine.bars.accent)
     }
 }

@@ -5,7 +5,7 @@ import UIKit
 
 // A book's cover, or a generated one with the title when the book has none.
 
-private let PALETTE: [UInt32] = [0x1B4F8F, 0xC4371F, 0x0E7C86, 0x2F6B4F, 0x6A2F74, 0xA92C50, 0xB4581A, 0x3A3644]
+private let PALETTE: [UInt32] = [0x3A5A78, 0xB4502E, 0x2C7468, 0x3F6B43, 0x6A4A6B, 0x96404F, 0x8C5A2B, 0x3B3A32]
 private let AUTHOR_LINE: CGFloat = 15
 /// How far a generated cover's text sits in from its padding, clear of the spine.
 private let TEXT_INSET: CGFloat = 4

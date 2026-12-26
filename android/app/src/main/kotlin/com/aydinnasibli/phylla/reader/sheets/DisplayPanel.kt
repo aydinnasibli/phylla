@@ -89,6 +89,7 @@ import com.aydinnasibli.phylla.ui.Gabarito
 import com.aydinnasibli.phylla.ui.HAIRLINE
 import com.aydinnasibli.phylla.ui.Haptic
 import com.aydinnasibli.phylla.ui.Icon
+import com.aydinnasibli.phylla.ui.SWITCH_GREEN
 import com.aydinnasibli.phylla.ui.Tap
 import com.aydinnasibli.phylla.ui.hexColor
 import kotlin.math.roundToInt
@@ -385,9 +386,9 @@ private fun Toggle(c: ThemeColors, value: Boolean, onChange: (Boolean) -> Unit) 
             onChange(it)
         },
         colors = SwitchDefaults.colors(
-            checkedTrackColor = if (c.dark) Color(0xFF5F8FD6) else c.accent,
+            checkedTrackColor = if (c.dark) SWITCH_GREEN else c.accent,
             checkedThumbColor = Color.White,
-            checkedBorderColor = if (c.dark) Color(0xFF5F8FD6) else c.accent,
+            checkedBorderColor = if (c.dark) SWITCH_GREEN else c.accent,
             uncheckedTrackColor = c.border,
             uncheckedThumbColor = Color(0xFFF4F4F4),
             uncheckedBorderColor = c.border,

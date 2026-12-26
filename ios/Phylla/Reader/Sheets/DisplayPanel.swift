@@ -308,8 +308,8 @@ private struct Toggle: View {
                 })
         )
         .labelsHidden()
-        // Its knob is white: it would be lost on yellow.
-        .tint(t.accentText == .white ? t.accent : Color(rgb: 0x5F8FD6))
+        // Its knob is white: it would be lost on the pale green.
+        .tint(t.accentText == .white ? t.accent : SWITCH_GREEN)
     }
 }
 

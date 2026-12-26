@@ -21,31 +21,34 @@ struct AppColors {
     let chip: Color
     let dark: Bool
     /// A shelf's board and the edge under it.
-    var board = Color(rgb: 0xDDD8CB)
-    var edge = Color(rgb: 0xBDB6A5)
+    var board = Color(rgb: 0xE8D5A9)
+    var edge = Color(rgb: 0xC9AE76)
 
     /// The current book's ribbon, and what's written on it.
     var ribbon: Color { dark ? accent : text }
     var ribbonText: Color { dark ? accentText : bg }
     /// A switch that's on: its knob is white.
-    var switchOn: Color { dark ? Color(rgb: 0x5F8FD6) : text }
+    var switchOn: Color { dark ? SWITCH_GREEN : text }
 
     static let light = AppColors(
-        bg: Color(rgb: 0xF6F5F2), card: Color(rgb: 0xFFFFFF), elevated: Color(rgb: 0xFFFFFF), text: Color(rgb: UInt32(INK)), secondary: Color(rgb: 0x565B6B),
-        border: Color(rgb: 0xE8E5DE), accent: Color(rgb: 0xC4371F), accentText: Color(rgb: 0xFFFFFF), danger: Color(rgb: 0xB42318),
-        dangerText: Color(rgb: 0xFFFFFF), chip: Color(rgb: 0xE8E5DE), dark: false)
+        bg: Color(rgb: 0xFBF4E2), card: Color(rgb: 0xFFFDF7), elevated: Color(rgb: 0xFFFDF7), text: Color(rgb: UInt32(INK)), secondary: Color(rgb: 0x5F634D),
+        border: Color(rgb: 0xEFE5CB), accent: Color(rgb: 0x2F6B3F), accentText: Color(rgb: 0xFFFFFF), danger: Color(rgb: 0xB42318),
+        dangerText: Color(rgb: 0xFFFFFF), chip: Color(rgb: 0xEFE5CB), dark: false)
 
     // Dark text on the light accent and danger fills: white on them is under 3:1.
     static let darkColors = AppColors(
-        bg: Color(rgb: UInt32(INK)), card: Color(rgb: 0x0B1629), elevated: Color(rgb: 0x0B1629), text: Color(rgb: 0xEAF2FB), secondary: Color(rgb: 0xB0C4DE),
-        border: Color(rgb: 0x26395A), accent: Color(rgb: 0xFFD24A), accentText: Color(rgb: UInt32(INK)), danger: Color(rgb: 0xFF8A7E),
-        dangerText: Color(rgb: UInt32(INK)), chip: Color(rgb: 0x26395A), dark: true, board: Color(rgb: 0x3E5A85), edge: Color(rgb: 0x0B1629))
+        bg: Color(rgb: 0x1D1F16), card: Color(rgb: 0x12130D), elevated: Color(rgb: 0x12130D), text: Color(rgb: 0xF6EFDC), secondary: Color(rgb: 0xBDB69D),
+        border: Color(rgb: 0x38392A), accent: Color(rgb: 0xA9CF8F), accentText: Color(rgb: 0x12130D), danger: Color(rgb: 0xFF8A7E),
+        dangerText: Color(rgb: 0x12130D), chip: Color(rgb: 0x38392A), dark: true, board: Color(rgb: 0x6B5D3C), edge: Color(rgb: 0x12130D))
 
     static func of(_ scheme: ColorScheme) -> AppColors { scheme == .dark ? darkColors : light }
 }
 
+/// A switch that's on where the accent is too pale for its white knob.
+let SWITCH_GREEN = Color(rgb: 0x5F9150)
+
 /// A friend's note, and the ink on it: the same yellow in light and dark.
-let STICKY = Color(rgb: 0xFFD24A)
+let STICKY = Color(rgb: 0xF3CF72)
 let STICKY_INK = Color(rgb: UInt32(INK))
 
 extension Color {
@@ -106,7 +109,7 @@ struct ThemeColors {
         accent = Color(hex: t.accent)
         accentHit = Color(hex: t.accent + "44")
         accentTint = Color(hex: t.accent + "22")
-        accentText = t.accent == "#FFD24A" ? Color(rgb: UInt32(INK)) : .white
+        accentText = t.accent == BARS_PALE_GREEN ? Color(rgb: UInt32(INK)) : .white
         dark = t.dark
     }
 }

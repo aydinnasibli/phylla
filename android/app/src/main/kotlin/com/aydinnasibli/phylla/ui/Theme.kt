@@ -20,7 +20,9 @@ import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.sp
+import com.aydinnasibli.phylla.core.library.BARS_PALE_GREEN
 import com.aydinnasibli.phylla.core.library.HighlightColor
+import com.aydinnasibli.phylla.core.library.INK
 import com.aydinnasibli.phylla.core.library.Theme
 import com.aydinnasibli.phylla.core.library.highlightColor
 
@@ -49,47 +51,50 @@ data class AppColors(
     val ribbonText: Color get() = if (dark) accentText else bg
 
     /** A switch that's on: its knob is white. */
-    val switchOn: Color get() = if (dark) Color(0xFF5F8FD6) else text
+    val switchOn: Color get() = if (dark) SWITCH_GREEN else text
 }
 
 val LightColors = AppColors(
-    bg = Color(0xFFF6F5F2),
-    card = Color(0xFFFFFFFF),
-    elevated = Color(0xFFFFFFFF),
-    text = Color(0xFF14233D),
-    secondary = Color(0xFF565B6B),
-    border = Color(0xFFE8E5DE),
-    accent = Color(0xFFC4371F),
+    bg = Color(0xFFFBF4E2),
+    card = Color(0xFFFFFDF7),
+    elevated = Color(0xFFFFFDF7),
+    text = Color(0xFF000000 or INK.toLong()),
+    secondary = Color(0xFF5F634D),
+    border = Color(0xFFEFE5CB),
+    accent = Color(0xFF2F6B3F),
     accentText = Color(0xFFFFFFFF),
     danger = Color(0xFFB42318),
     dangerText = Color(0xFFFFFFFF),
-    chip = Color(0xFFE8E5DE),
+    chip = Color(0xFFEFE5CB),
     dark = false,
-    board = Color(0xFFDDD8CB),
-    edge = Color(0xFFBDB6A5),
+    board = Color(0xFFE8D5A9),
+    edge = Color(0xFFC9AE76),
 )
 
 // Dark text on the light accent and danger fills: white on them is under 3:1.
 val DarkColors = AppColors(
-    bg = Color(0xFF14233D),
-    card = Color(0xFF0B1629),
-    elevated = Color(0xFF0B1629),
-    text = Color(0xFFEAF2FB),
-    secondary = Color(0xFFB0C4DE),
-    border = Color(0xFF26395A),
-    accent = Color(0xFFFFD24A),
-    accentText = Color(0xFF14233D),
+    bg = Color(0xFF1D1F16),
+    card = Color(0xFF12130D),
+    elevated = Color(0xFF12130D),
+    text = Color(0xFFF6EFDC),
+    secondary = Color(0xFFBDB69D),
+    border = Color(0xFF38392A),
+    accent = Color(0xFFA9CF8F),
+    accentText = Color(0xFF12130D),
     danger = Color(0xFFFF8A7E),
-    dangerText = Color(0xFF14233D),
-    chip = Color(0xFF26395A),
+    dangerText = Color(0xFF12130D),
+    chip = Color(0xFF38392A),
     dark = true,
-    board = Color(0xFF3E5A85),
-    edge = Color(0xFF0B1629),
+    board = Color(0xFF6B5D3C),
+    edge = Color(0xFF12130D),
 )
 
+/** A switch that's on where the accent is too pale for its white knob. */
+val SWITCH_GREEN = Color(0xFF5F9150)
+
 /** A friend's note, and the ink on it: the same yellow in light and dark. */
-val STICKY = Color(0xFFFFD24A)
-val STICKY_INK = Color(0xFF14233D)
+val STICKY = Color(0xFFF3CF72)
+val STICKY_INK = Color(0xFF000000 or INK.toLong())
 
 val LocalAppColors = staticCompositionLocalOf { LightColors }
 
@@ -139,4 +144,4 @@ fun highlightComposeColor(color: HighlightColor, dark: Boolean): Color = hexColo
 fun Color.hex(): String = "#%06X".format(toArgb() and 0xFFFFFF)
 
 /** Text on a button in a reader theme's accent. */
-fun onAccent(t: Theme): Color = if (t.accent == "#FFD24A") STICKY_INK else Color.White
+fun onAccent(t: Theme): Color = if (t.accent == BARS_PALE_GREEN) STICKY_INK else Color.White

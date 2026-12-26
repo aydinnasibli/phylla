@@ -100,6 +100,8 @@ struct Spine: View {
 
 /// A bookmark's ribbon, on a page and in lists.
 let RIBBON_RED = Color(rgb: 0xC4371F)
+/// The ribbon of a book that's been started, other than the current one.
+private let RIBBON_YELLOW = Color(rgb: 0xE9B44C)
 
 nonisolated struct RibbonShape: Shape {
     func path(in r: CGRect) -> Path {
@@ -133,7 +135,7 @@ extension View {
     /// A ribbon hanging from a cover's foot over the board. The cover itself stays clear.
     func ribbon(_ percent: Double, _ c: AppColors, first: Bool) -> some View {
         overlay(alignment: .bottomTrailing) {
-            Ribbon(percent: percent, fill: first ? c.ribbon : RIBBON_RED, ink: first ? c.ribbonText : .white)
+            Ribbon(percent: percent, fill: first ? c.ribbon : RIBBON_YELLOW, ink: first ? c.ribbonText : Color(rgb: UInt32(INK)))
                 .padding(.trailing, 10).offset(y: RIBBON_LENGTH)
         }
     }

@@ -34,7 +34,7 @@ enum class CardStyle(val label: String) {
     PAPER("Paper"), BLUE("Blue"), NIGHT("Night"), BOOK("Book");
 
     fun background(bookId: String): Int = when (this) {
-        PAPER -> 0xFFF6F5F2.toInt()
+        PAPER -> 0xFFFBF4E2.toInt()
         BLUE -> 0xFF2568EA.toInt()
         NIGHT -> 0xFF111113.toInt()
         BOOK -> coverColor(bookId).toArgb()
