@@ -39,6 +39,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -66,6 +67,9 @@ import com.aydinnasibli.phylla.core.reader.PageTimer
 import com.aydinnasibli.phylla.core.reader.TAP_EDGE
 import com.aydinnasibli.phylla.core.reader.web.PageCaret
 import com.aydinnasibli.phylla.ui.Action
+import com.aydinnasibli.phylla.ui.AlertButton
+import com.aydinnasibli.phylla.ui.Alerts
+import com.aydinnasibli.phylla.ui.ButtonStyle
 import com.aydinnasibli.phylla.ui.Dialogs
 import com.aydinnasibli.phylla.ui.HAIRLINE
 import com.aydinnasibli.phylla.ui.Icon
@@ -73,6 +77,7 @@ import com.aydinnasibli.phylla.ui.Tap
 import com.aydinnasibli.phylla.ui.hexColor
 import com.aydinnasibli.phylla.ui.highlightComposeColor
 import com.aydinnasibli.phylla.ui.onAccent
+import kotlinx.coroutines.delay
 import kotlin.math.abs
 import kotlin.math.ceil
 import kotlin.math.sqrt
@@ -251,7 +256,16 @@ fun BoxScope.ListenBar(theme: Theme, bottom: Float, listener: Listener) {
     fun btn(icon: String, label: String, size: Int = 20, onClick: () -> Unit) {
         Tap(onClick, Modifier.defaultMinSize(44.dp, 44.dp), label = label) { Icon(icon, size.dp, text) }
     }
-    Row(
+    // Only a wait long enough to wonder about is told.
+    var slow by remember { mutableStateOf(false) }
+    LaunchedEffect(listener.waiting, playing) {
+        slow = false
+        if (listener.waiting && playing) {
+            delay(900)
+            slow = true
+        }
+    }
+    Column(
         Modifier
             .align(Alignment.BottomCenter)
             .padding(bottom = bottom.dp)
@@ -260,31 +274,56 @@ fun BoxScope.ListenBar(theme: Theme, bottom: Float, listener: Listener) {
             .border(HAIRLINE, hexColor(theme.border), shape)
             .blockTouches()
             .padding(horizontal = 10.dp),
-        verticalAlignment = Alignment.CenterVertically,
+        horizontalAlignment = Alignment.CenterHorizontally,
     ) {
-        btn("play-skip-back-outline", "Previous sentence") { listener.skip(-1) }
-        btn(if (playing) "pause" else "play", if (playing) "Pause" else "Resume", 24, listener::toggle)
-        btn("play-skip-forward-outline", "Next sentence") { listener.skip(1) }
-        Tap(
-            { Dialogs.showActions("Speed", LISTEN_SPEEDS.map { s -> Action(speedLabel(s), checked = s == listener.speed) { listener.pickSpeed(s) } }) },
-            Modifier.defaultMinSize(52.dp, 44.dp),
-            label = "Speed, ${speedLabel(listener.speed)}",
-        ) { Text(speedLabel(listener.speed), color = text, fontSize = 14.sp, fontWeight = FontWeight.SemiBold) }
-        btn("options-outline", "Voice") {
-            // Android's voices have no names people would know: numbered within their country.
-            val seen = HashMap<String, Int>()
-            Dialogs.showActions(
-                "Voice",
-                listener.voices().map { v ->
-                    val country = v.locale.displayCountry.ifEmpty { v.locale.displayLanguage }
-                    val n = (seen[country] ?: 0) + 1
-                    seen[country] = n
-                    Action("$country $n", checked = v.name == listener.voice) { listener.pickVoice(v) }
-                },
-            )
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            btn("play-skip-back-outline", "Previous sentence") { listener.skip(-1) }
+            btn(if (playing) "pause" else "play", if (playing) "Pause" else "Resume", 24, listener::toggle)
+            btn("play-skip-forward-outline", "Next sentence") { listener.skip(1) }
+            Tap(
+                { Dialogs.showActions("Speed", LISTEN_SPEEDS.map { s -> Action(speedLabel(s), checked = s == listener.speed) { listener.pickSpeed(s) } }) },
+                Modifier.defaultMinSize(52.dp, 44.dp),
+                label = "Speed, ${speedLabel(listener.speed)}",
+            ) { Text(speedLabel(listener.speed), color = text, fontSize = 14.sp, fontWeight = FontWeight.SemiBold) }
+            btn("options-outline", "Voice") { pickVoice(listener) }
+            btn("close", "Stop listening", 22, listener::stop)
         }
-        btn("close", "Stop listening", 22, listener::stop)
+        val getting = Voices.progress
+        val note = when {
+            getting != null -> "Getting a more natural voice, ${(getting * 100).toInt()}%"
+            slow -> "One moment…"
+            else -> null
+        }
+        if (note != null) Text(note, color = hexColor(theme.muted), fontSize = 13.sp, modifier = Modifier.padding(start = 8.dp, end = 8.dp, bottom = 9.dp))
     }
+}
+
+/** Phylla's own voice first, then the phone's. */
+private fun pickVoice(listener: Listener) {
+    val own = when {
+        !listener.naturalOffered -> emptyList()
+        Voices.progress != null -> listOf(Action("Stop getting $NATURAL_VOICE", "close") { Voices.stopFetching() })
+        Voices.ready -> listOf(
+            Action("$NATURAL_VOICE, natural", checked = listener.natural) { listener.pickNatural() },
+            Action("Delete $NATURAL_VOICE (${Voices.size})", "trash-outline", destructive = true) {
+                Alerts.alert(
+                    "Delete $NATURAL_VOICE?",
+                    "Listening goes on with the phone’s voice. You can get $NATURAL_VOICE again from this menu.",
+                    listOf(AlertButton("Cancel", ButtonStyle.CANCEL), AlertButton("Delete", ButtonStyle.DESTRUCTIVE) { listener.deleteNatural() }),
+                )
+            },
+        )
+        else -> listOf(Action("Get $NATURAL_VOICE, a more natural voice (${Voices.size})", "cloud-download-outline") { listener.pickNatural() })
+    }
+    // Android's voices have no names people would know: numbered within their country.
+    val seen = HashMap<String, Int>()
+    val phone = listener.voices().map { v ->
+        val country = v.locale.displayCountry.ifEmpty { v.locale.displayLanguage }
+        val n = (seen[country] ?: 0) + 1
+        seen[country] = n
+        Action("$country $n", checked = !listener.natural && v.name == listener.voice) { listener.pickVoice(v) }
+    }
+    Dialogs.showActions("Voice", own + phone)
 }
 
 // ---------- the highlight tool's bar ----------

@@ -16,28 +16,40 @@ func dateText(_ d: Date, _ template: String) -> String {
     return f.string(from: d)
 }
 
+/// A day's or month's reading. `label` goes under the board (empty: none). `now`: today, or this month.
+struct Bar {
+    let label: String
+    let ms: Double
+    let now: Bool
+
+    init(_ label: String, _ ms: Double, now: Bool = false) {
+        self.label = label
+        self.ms = ms
+        self.now = now
+    }
+}
+
 /// Every day's (or month's) reading as a book on a shelf: the taller, the longer.
 struct BarsView: View {
-    /// The label under the board (empty: none), and the time.
-    let bars: [(String, Double)]
+    let bars: [Bar]
     let c: AppColors
     var height: CGFloat = 154
     private static let COLORS = [0xF0AFC0, 0x2F6B4F, 0xC4371F, 0xEDBE52, 0x0E7C86, 0x1B4F8F, 0xD9632A]
 
     var body: some View {
-        let most = max(bars.map(\.1).max() ?? 0, 1)
+        let most = max(bars.map(\.ms).max() ?? 0, 1)
         let many = bars.count > 12
         VStack(spacing: 0) {
             HStack(alignment: .bottom, spacing: many ? 2 : bars.count > 7 ? 5 : 12) {
                 ForEach(Array(bars.enumerated()), id: \.offset) { i, b in
                     let color = Self.COLORS[i % Self.COLORS.count]
-                    let tall = max(bars.count > 7 ? 6 : 28, height * b.1 / most)
+                    let tall = max(bars.count > 7 ? 6 : 28, height * b.ms / most)
                     Group {
-                        if b.1 > 0 {
+                        if b.ms > 0 {
                             RoundedRectangle(cornerRadius: many ? 1.5 : 3).fill(Color(rgb: UInt32(color))).bookEdge(many ? 1.5 : 3)
                                 .overlay(alignment: .top) {
                                     if bars.count <= 7 {
-                                        Text(minutes(b.1)).font(.app(15, .bold)).foregroundStyle(Color(rgb: UInt32(textOn(color))))
+                                        Text(minutes(b.ms)).font(.app(15, .bold)).foregroundStyle(Color(rgb: UInt32(textOn(color))))
                                             .lineLimit(1).minimumScaleFactor(0.6).padding(.horizontal, 2).padding(.top, 6)
                                     }
                                 }
@@ -54,7 +66,7 @@ struct BarsView: View {
             Board(c: c)
             HStack(spacing: many ? 2 : bars.count > 7 ? 5 : 12) {
                 ForEach(Array(bars.enumerated()), id: \.offset) { _, b in
-                    Text(b.0.isEmpty ? " " : b.0).font(.app(15, .semibold)).foregroundStyle(c.secondary).lineLimit(1).fixedSize()
+                    Text(b.label.isEmpty ? " " : b.label).font(.app(15, b.now ? .bold : .medium)).foregroundStyle(b.now ? c.text : c.secondary).lineLimit(1).fixedSize()
                         .frame(width: 0).frame(maxWidth: .infinity)
                 }
             }
@@ -79,7 +91,7 @@ struct StatTile: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 4) {
             Text(value).font(.app(22, .bold)).foregroundStyle(c.text).lineLimit(1).minimumScaleFactor(0.6)
-            Text(label).font(.app(14)).foregroundStyle(c.secondary)
+            Text(label).font(.app(13)).foregroundStyle(c.secondary)
         }
         .frame(maxWidth: .infinity, minHeight: 64, alignment: .topLeading)
         .padding(14)

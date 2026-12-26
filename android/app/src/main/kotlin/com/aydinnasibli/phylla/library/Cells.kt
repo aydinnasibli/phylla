@@ -34,6 +34,7 @@ import androidx.compose.ui.semantics.onClick
 import androidx.compose.ui.semantics.onLongClick
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.aydinnasibli.phylla.PhyllaApp
@@ -49,8 +50,6 @@ import com.aydinnasibli.phylla.nav.Nav
 import com.aydinnasibli.phylla.nav.Route
 import com.aydinnasibli.phylla.platform.Haptics
 import com.aydinnasibli.phylla.ui.AppColors
-import com.aydinnasibli.phylla.ui.COVER_BIG
-import com.aydinnasibli.phylla.ui.COVER_SMALL
 import com.aydinnasibli.phylla.ui.Chip
 import com.aydinnasibli.phylla.ui.Feedback
 import com.aydinnasibli.phylla.ui.Icon
@@ -70,7 +69,7 @@ private fun preparing(b: BookEntry): Int {
 
 /** "Preparing 40%" while converting (live, so only this cell redraws), or the failure. */
 @Composable
-private fun statusText(b: BookEntry): String? {
+fun statusText(b: BookEntry): String? {
     if (b.status == BookStatus.PROCESSING) return "Preparing ${preparing(b)}%"
     return if (b.status == BookStatus.ERROR) "Failed to open" else null
 }
@@ -98,47 +97,48 @@ private fun bookMenuAction(b: BookEntry): () -> Unit {
     }
 }
 
+/** Over a book that isn't ready: how far it is being prepared, or that it failed. */
+@Composable
+private fun Badge(book: BookEntry, c: AppColors) {
+    val error = book.status == BookStatus.ERROR
+    Box(Modifier.size(38.dp, 26.dp).background(if (error) c.danger else c.text, CircleShape), contentAlignment = Alignment.Center) {
+        Text(if (error) "!" else "${preparing(book)}%", color = if (error) c.dangerText else c.bg, fontSize = if (error) 15.sp else 12.sp, fontWeight = FontWeight.Bold)
+    }
+}
+
+private fun openPage(b: BookEntry) = if (b.status == BookStatus.ERROR) openBook(b) else Nav.pushOnce(Route.Book(b.id))
+
 /** A book standing with the others, spine out: a tap opens its page. */
 @Composable
 fun BookSpine(book: BookEntry, c: AppColors) {
     val status = statusText(book)
-    val error = book.status == BookStatus.ERROR
     val label = bookLabel(book, status)
     val width = ShelfFacts.width(book).let { if (status == null) it else maxOf(it, 44.dp) }
     Box(
         Modifier
-            .tap({ if (error) openBook(book) else Nav.pushOnce(Route.Book(book.id)) }, Feedback.CARD, onLongClick = bookMenuAction(book))
+            .tap({ openPage(book) }, Feedback.CARD, onLongClick = bookMenuAction(book))
             .clearAndSetSemantics { contentDescription = label },
         contentAlignment = Alignment.Center,
     ) {
         Spine(book.title, width, spineHeight(book.id).dp, ShelfFacts.color(book), Modifier.alpha(if (status == null) 1f else 0.55f))
-        if (status != null) {
-            Box(Modifier.size(38.dp, 26.dp).background(if (error) c.danger else c.text, CircleShape), contentAlignment = Alignment.Center) {
-                Text(if (error) "!" else "${preparing(book)}%", color = if (error) c.dangerText else c.bg, fontSize = if (error) 15.sp else 12.sp, fontWeight = FontWeight.Bold)
-            }
-        }
+        if (status != null) Badge(book, c)
     }
 }
 
-/** A book being read, cover out: a tap reads on. */
+/** A book cover out. `reading`: with how far it's been read, and a tap reads on; otherwise it opens the book's page. */
 @Composable
-fun BookFacing(book: BookEntry, first: Boolean, c: AppColors) {
+fun BookFacing(book: BookEntry, width: Dp, c: AppColors, reading: Boolean = false, first: Boolean = false) {
     val status = statusText(book)
     val label = bookLabel(book, status)
     Box(
         Modifier
-            .tap({ openBook(book) }, Feedback.CARD, onLongClick = bookMenuAction(book))
+            .tap({ if (reading) openBook(book) else openPage(book) }, Feedback.CARD, onLongClick = bookMenuAction(book))
             .clearAndSetSemantics { contentDescription = label },
+        contentAlignment = Alignment.Center,
     ) {
-        Cover(book, if (first) COVER_BIG else COVER_SMALL)
-        Ribbon(book.percent ?: 0.0, c, first)
-        if (status != null) {
-            val error = book.status == BookStatus.ERROR
-            Text(
-                status, color = if (error) c.dangerText else c.bg, fontSize = 13.sp, fontWeight = FontWeight.SemiBold,
-                modifier = Modifier.align(Alignment.TopCenter).padding(top = 10.dp).background(if (error) c.danger else c.text, CircleShape).padding(horizontal = 10.dp, vertical = 5.dp),
-            )
-        }
+        Box(Modifier.alpha(if (status == null) 1f else 0.55f)) { Cover(book, width) }
+        if (reading) Ribbon(book.percent ?: 0.0, c, first)
+        if (status != null) Badge(book, c)
     }
 }
 
@@ -167,12 +167,12 @@ fun ListRow(book: BookEntry, c: AppColors) {
     ) {
         Cover(book, 50.dp)
         Column(Modifier.weight(1f)) {
-            Text(book.title, color = c.text, fontSize = 18.sp, fontWeight = FontWeight.SemiBold, maxLines = 2, overflow = TextOverflow.Ellipsis)
-            if (book.author.isNotEmpty()) Text(book.author, color = c.secondary, fontSize = 16.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(book.title, color = c.text, fontSize = 17.sp, fontWeight = FontWeight.SemiBold, maxLines = 2, overflow = TextOverflow.Ellipsis)
+            if (book.author.isNotEmpty()) Text(book.author, color = c.secondary, fontSize = 15.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
             Text(
                 "${status ?: readText(book)}, $format $size",
                 color = if (status != null && book.status == BookStatus.ERROR) c.danger else c.secondary,
-                fontSize = 14.sp,
+                fontSize = 13.sp,
                 modifier = Modifier.padding(top = 4.dp),
             )
         }
@@ -202,6 +202,6 @@ fun FilterChips(c: AppColors, filter: Filter, collections: List<BookCollection>,
                 },
             ) { onFilter(f) }
         }
-        Tap({ newCollection() }, Modifier.height(44.dp).padding(vertical = 2.dp).width(46.dp).border(2.dp, c.text, CircleShape), label = "New shelf") { Icon("add", 20.dp, c.text) }
+        Tap({ newCollection() }, Modifier.height(44.dp).padding(vertical = 2.dp).width(46.dp).border(1.dp, c.text, CircleShape), label = "New shelf") { Icon("add", 20.dp, c.text) }
     }
 }

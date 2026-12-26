@@ -104,8 +104,8 @@ struct CatalogView: View {
                     HStack(spacing: 14) {
                         FreeCover(book: b, width: 44)
                         VStack(alignment: .leading, spacing: 2) {
-                            Text(b.title).font(.app(18, .semibold)).foregroundStyle(c.text).lineLimit(2).multilineTextAlignment(.leading)
-                            Text([b.author, languageOf(b)].compactMap { $0 }.joined(separator: ", ")).font(.app(16)).foregroundStyle(c.secondary).lineLimit(1)
+                            Text(b.title).font(.app(17, .semibold)).foregroundStyle(c.text).lineLimit(2).multilineTextAlignment(.leading)
+                            Text([b.author, languageOf(b)].compactMap { $0 }.joined(separator: ", ")).font(.app(15)).foregroundStyle(c.secondary).lineLimit(1)
                         }
                         .frame(maxWidth: .infinity, alignment: .leading)
                     }
@@ -137,7 +137,7 @@ struct FreeBookSheet: View {
             HStack(alignment: .top, spacing: 16) {
                 FreeCover(book: book, width: 96)
                 VStack(alignment: .leading, spacing: 4) {
-                    Text(book.title).font(.app(24, .bold)).foregroundStyle(c.text).lineLimit(4)
+                    Text(book.title).font(.app(22, .bold)).foregroundStyle(c.text).lineLimit(4)
                     Text(book.author).font(.app(17)).foregroundStyle(c.secondary)
                     if let l = languageOf(book) { Text("In \(l)").font(.app(15)).foregroundStyle(c.secondary) }
                     Text("Free, from Project Gutenberg").font(.app(15)).foregroundStyle(c.secondary)
@@ -148,7 +148,7 @@ struct FreeBookSheet: View {
                 VStack(spacing: 6) {
                     ProgressLine(value: got, color: c.text, track: c.border, height: 5)
                     HStack {
-                        Text(got > 0 ? "Getting the book… \(Int((got * 100).rounded()))%" : "Getting the book…").font(.app(14)).foregroundStyle(c.secondary)
+                        Text(got > 0 ? "Getting the book… \(Int((got * 100).rounded()))%" : "Getting the book…").font(.app(13)).foregroundStyle(c.secondary)
                         Spacer()
                         Button("Cancel") { free.cancel(book.id) }.font(.app(15)).foregroundStyle(c.text).frame(minHeight: 44)
                     }
@@ -183,7 +183,7 @@ struct FreeBookSheet: View {
 
     private func button(_ label: String, _ bg: Color, _ fg: Color, _ action: @escaping () -> Void) -> some View {
         Button(action: action) {
-            Text(label).font(.app(18, .bold)).foregroundStyle(fg)
+            Text(label).font(.app(17, .bold)).foregroundStyle(fg)
                 .frame(maxWidth: .infinity, minHeight: 52)
                 .background(bg, in: Capsule())
         }

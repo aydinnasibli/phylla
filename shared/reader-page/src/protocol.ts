@@ -110,6 +110,7 @@ export type ToPage =
   | { t: 'drop'; chunks: number[] }
   /** The book's chunks are [0, count); `complete`: no more will come. */
   | { t: 'bounds'; count: number; complete: boolean }
+  /** Scroll mode: the voice reads on out of view; the page slides along to it. */
   | { t: 'go'; target: Target }
   | { t: 'turn'; dir: 1 | -1 }
   | { t: 'marks'; marks: PageMark[] }
@@ -148,8 +149,8 @@ export type FromPage =
   | { t: 'ready' }
   /**
    * The page (page mode) or the top of the screen (scroll mode) shows from
-   * `first`, in chunk `chunk`; the next page starts at `next`. `turned`: a
-   * page turn got here. `key` is the layout it was laid out with. `pages`:
+   * `first`, in chunk `chunk`; the next page (scroll mode: the text out of
+   * view below) starts at `next`. `turned`: a page turn got here. `key` is the layout it was laid out with. `pages`:
    * the page numbers' counts (page mode), in the same message, so the screen
    * takes in a page turn at once.
    */

@@ -88,7 +88,7 @@ enum LibraryActions {
         // Anything else that went wrong is in the crash log.
         if !res.other.isEmpty {
             Alerts.alert(
-                "Couldn’t add some books", "Something went wrong; the crash log has the details (in the You tab):\n\n\(res.other.joined(separator: "\n"))")
+                "Couldn’t add some books", "Something went wrong; the crash log has the details (in the You tab, under Settings):\n\n\(res.other.joined(separator: "\n"))")
         }
         // Picked from a cloud service that wouldn't let this app read them.
         if !res.unreadable.isEmpty {

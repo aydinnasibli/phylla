@@ -166,8 +166,8 @@ private fun ResultRow(b: CatalogBook, c: AppColors, onClick: () -> Unit) {
     ) {
         FreeCover(b, 44.dp)
         Column(Modifier.weight(1f)) {
-            Text(b.title, color = c.text, fontSize = 18.sp, fontWeight = FontWeight.SemiBold, maxLines = 2, overflow = TextOverflow.Ellipsis)
-            Text(listOfNotNull(b.author, lang).joinToString(", "), color = c.secondary, fontSize = 16.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(b.title, color = c.text, fontSize = 17.sp, fontWeight = FontWeight.SemiBold, maxLines = 2, overflow = TextOverflow.Ellipsis)
+            Text(listOfNotNull(b.author, lang).joinToString(", "), color = c.secondary, fontSize = 15.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
     }
 }
@@ -192,7 +192,7 @@ fun FreeBookSheet(book: CatalogBook?, onClose: () -> Unit) {
             Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
                 FreeCover(b, 96.dp)
                 Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                    Text(b.title, color = c.text, fontSize = 24.sp, fontWeight = FontWeight.Bold, maxLines = 4, overflow = TextOverflow.Ellipsis)
+                    Text(b.title, color = c.text, fontSize = 22.sp, fontWeight = FontWeight.Bold, maxLines = 4, overflow = TextOverflow.Ellipsis)
                     Text(b.author, color = c.secondary, fontSize = 17.sp)
                     languageOf(b)?.let { Text("In $it", color = c.secondary, fontSize = 15.sp) }
                     Text("Free, from Project Gutenberg", color = c.secondary, fontSize = 15.sp)
@@ -202,8 +202,8 @@ fun FreeBookSheet(book: CatalogBook?, onClose: () -> Unit) {
                 Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     ProgressBar(got, c.text, c.border, height = 5.dp)
                     Row(verticalAlignment = Alignment.CenterVertically) {
-                        Text(if (got > 0) "Getting the book… ${(got * 100).roundToInt()}%" else "Getting the book…", color = c.secondary, fontSize = 14.sp, modifier = Modifier.weight(1f))
-                        Tap({ FreeBooks.cancel(b.id) }, Modifier.heightIn(min = 44.dp).padding(horizontal = 8.dp)) { Text("Cancel", color = c.text, fontSize = 16.sp, fontWeight = FontWeight.SemiBold) }
+                        Text(if (got > 0) "Getting the book… ${(got * 100).roundToInt()}%" else "Getting the book…", color = c.secondary, fontSize = 13.sp, modifier = Modifier.weight(1f))
+                        Tap({ FreeBooks.cancel(b.id) }, Modifier.heightIn(min = 44.dp).padding(horizontal = 8.dp)) { Text("Cancel", color = c.text, fontSize = 15.sp, fontWeight = FontWeight.SemiBold) }
                     }
                 }
             } else {
@@ -226,6 +226,6 @@ fun FreeBookSheet(book: CatalogBook?, onClose: () -> Unit) {
 @Composable
 private fun SheetButton(label: String, bg: androidx.compose.ui.graphics.Color, fg: androidx.compose.ui.graphics.Color, modifier: Modifier, onClick: () -> Unit) {
     Tap(onClick, modifier.background(bg, CircleShape).heightIn(min = 52.dp).padding(horizontal = 12.dp)) {
-        Text(label, color = fg, fontSize = 18.sp, fontWeight = FontWeight.Bold)
+        Text(label, color = fg, fontSize = 17.sp, fontWeight = FontWeight.Bold)
     }
 }

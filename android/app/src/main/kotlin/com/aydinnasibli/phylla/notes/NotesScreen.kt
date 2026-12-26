@@ -55,7 +55,6 @@ import com.aydinnasibli.phylla.ui.Chip
 import com.aydinnasibli.phylla.ui.Feedback
 import com.aydinnasibli.phylla.ui.HeaderButton
 import com.aydinnasibli.phylla.ui.Icon
-import com.aydinnasibli.phylla.ui.RoundButton
 import com.aydinnasibli.phylla.ui.ScreenBar
 import com.aydinnasibli.phylla.ui.ScreenHead
 import com.aydinnasibli.phylla.ui.SearchHead
@@ -123,10 +122,10 @@ fun NotesScreen(only: String? = null, start: KeptFilter = KeptFilter.ALL) {
         } else if (only != null) {
             ScreenBar("Notes") { if (any) HeaderButton("search", c.text, "Search", { searching = true }) }
         } else {
-            ScreenHead("Notes", c) {
+            ScreenHead("Notes", c, plainEnd = true) {
                 if (any) {
-                    RoundButton("search", "Search", c) { searching = true }
-                    if (sections.any { it.data.any { k -> k is Kept.Passage } }) RoundButton("share-outline", "Export highlights", c) { export("Highlights.md", sections) }
+                    HeaderButton("search", c.text, "Search", { searching = true }, 23.dp)
+                    if (sections.any { it.data.any { k -> k is Kept.Passage } }) HeaderButton("share-outline", c.text, "Export highlights", { export("Highlights.md", sections) }, 23.dp)
                 }
             }
         }
@@ -148,7 +147,7 @@ fun NotesScreen(only: String? = null, start: KeptFilter = KeptFilter.ALL) {
                         else -> "No bookmarks yet" to "Open the menu while reading and tap Bookmark to keep a page."
                     }
                     Column(Modifier.fillMaxWidth().padding(top = 80.dp).padding(32.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Text(title, color = c.text, fontSize = 24.sp, fontWeight = FontWeight.Bold)
+                        Text(title, color = c.text, fontSize = 22.sp, fontWeight = FontWeight.Bold)
                         Text(text, color = c.secondary, fontSize = 17.sp, textAlign = TextAlign.Center)
                     }
                 }

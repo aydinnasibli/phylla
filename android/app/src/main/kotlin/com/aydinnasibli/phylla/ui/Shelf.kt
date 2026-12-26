@@ -1,5 +1,5 @@
 // The furniture of the app's screens: books standing on shelves, the ribbon
-// that hangs from one, round buttons, and the head of a screen.
+// that hangs from one, and the head of a screen.
 package com.aydinnasibli.phylla.ui
 
 import androidx.compose.foundation.background
@@ -71,9 +71,11 @@ import kotlin.math.roundToInt
 val WALL = 24.dp
 /** How tall a shelf of spines is, with a little air above the tallest. */
 val SPINE_SHELF = 176.dp
-/** The covers facing out: the book being read, and the ones beside it. */
-val COVER_BIG = 154.dp
-val COVER_SMALL = 112.dp
+/** The covers facing out: the book being read, and the others. */
+val COVER_BIG = 132.dp
+val COVER_SMALL = 84.dp
+/** How far a ribbon hangs below its cover; a row that scrolls sideways cuts off what's 30 past it. */
+val RIBBON_LENGTH = 30.dp
 
 /** Sizes as drawn, not scaled by the phone's text size: lettering on a book is part of the picture. */
 @Composable
@@ -84,8 +86,8 @@ private fun rgb(v: Int) = Color(0xFF000000 or v.toLong())
 @Composable
 fun Board(c: AppColors) {
     Column {
-        Box(Modifier.fillMaxWidth().height(12.dp).background(c.board))
-        Box(Modifier.fillMaxWidth().height(6.dp).background(c.edge))
+        Box(Modifier.fillMaxWidth().height(10.dp).background(c.board))
+        Box(Modifier.fillMaxWidth().height(5.dp).background(c.edge))
     }
 }
 
@@ -153,36 +155,40 @@ val RibbonShape = GenericShape { size, _ ->
     close()
 }
 
-/** The ribbon hanging out of a book past the board, with how far it's been read. */
+/** The ribbon hanging from a book over the board, with how far it's been read. The cover itself stays clear. */
 @Composable
 fun BoxScope.Ribbon(percent: Double, c: AppColors, first: Boolean) {
     Box(
         Modifier
-            .align(if (first) Alignment.BottomStart else Alignment.BottomEnd)
-            .padding(horizontal = 12.dp)
-            .offset(y = 22.dp)
-            .size(38.dp, 46.dp)
+            .align(Alignment.BottomEnd)
+            .padding(end = 10.dp)
+            .offset(y = RIBBON_LENGTH)
+            .size(36.dp, RIBBON_LENGTH)
             .background(if (first) c.ribbon else RIBBON_RED, RibbonShape)
+            .padding(bottom = 5.dp)
             .clearAndSetSemantics {},
         contentAlignment = Alignment.Center,
     ) {
         // A book just begun is not at 0%.
-        Text("${maxOf(1, (percent * 100).roundToInt())}%", color = if (first) c.ribbonText else Color.White, fontSize = drawnSp(14.0), fontWeight = FontWeight.Bold)
+        Text("${maxOf(1, (percent * 100).roundToInt())}%", color = if (first) c.ribbonText else Color.White, fontSize = drawnSp(13.0), fontWeight = FontWeight.Bold)
     }
 }
 
+/** The one thing a screen is there to do, filled in its head; the buttons beside it are plain icons. */
 @Composable
-fun RoundButton(icon: String, label: String, c: AppColors, size: Dp = 44.dp, onClick: () -> Unit) {
-    Tap(onClick, Modifier.size(size).background(c.text, CircleShape), label = label) { Icon(icon, size * 0.48f, c.bg) }
+fun MainButton(icon: String, label: String, c: AppColors, onClick: () -> Unit) {
+    Tap(onClick, Modifier.padding(start = 6.dp).size(44.dp).background(c.text, CircleShape), label = label) { Icon(icon, 22.dp, c.bg) }
 }
 
-/** The head of one of the four main screens: its name and round buttons. */
+/** The air around a plain icon in its 44: a row ending in one runs this much past the wall, so that the icon itself stands at it. */
+val ICON_AIR = 11.dp
+
+/** The head of one of the four main screens: its name and buttons. `plainEnd`: the last one is a plain icon. */
 @Composable
-fun ScreenHead(title: String, c: AppColors, buttons: @Composable RowScope.() -> Unit = {}) {
+fun ScreenHead(title: String, c: AppColors, plainEnd: Boolean = false, buttons: @Composable RowScope.() -> Unit = {}) {
     Row(
-        Modifier.fillMaxWidth().background(c.bg).statusBarsPadding().padding(start = WALL, end = WALL, top = 10.dp, bottom = 12.dp).heightIn(min = 46.dp),
+        Modifier.fillMaxWidth().background(c.bg).statusBarsPadding().padding(start = WALL, end = if (plainEnd) WALL - ICON_AIR else WALL, top = 10.dp, bottom = 12.dp).heightIn(min = 46.dp),
         verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
     ) {
         BasicText(
             title,
@@ -226,12 +232,11 @@ fun SearchHead(hint: String, text: String, onText: (String) -> Unit, c: AppColor
     val focus = remember { FocusRequester() }
     LaunchedEffect(Unit) { focus.requestFocus() }
     Row(
-        Modifier.fillMaxWidth().background(c.bg).statusBarsPadding().padding(start = WALL, end = WALL, top = 10.dp, bottom = 12.dp),
+        Modifier.fillMaxWidth().background(c.bg).statusBarsPadding().padding(start = WALL, end = WALL - ICON_AIR, top = 10.dp, bottom = 12.dp),
         verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
     ) {
         SearchPill(hint, text, onText, c, Modifier.weight(1f), focus)
-        RoundButton("close", "Close search", c, onClick = onClose)
+        HeaderButton("close", c.text, "Close search", onClose, 23.dp)
     }
 }
 
@@ -240,9 +245,9 @@ fun SearchHead(hint: String, text: String, onText: (String) -> Unit, c: AppColor
 fun Chip(label: String, on: Boolean, c: AppColors, onLongClick: (() -> Unit)? = null, onClick: () -> Unit) {
     Box(Modifier.tap(onClick, haptic = Haptic.SELECT, onLongClick = onLongClick).semantics { selected = on }.padding(vertical = 2.dp)) {
         Box(
-            Modifier.heightIn(min = 40.dp).background(if (on) c.text else Color.Transparent, CircleShape).border(2.dp, c.text, CircleShape).padding(horizontal = 16.dp),
+            Modifier.heightIn(min = 40.dp).background(if (on) c.text else Color.Transparent, CircleShape).border(1.dp, c.text, CircleShape).padding(horizontal = 16.dp),
             contentAlignment = Alignment.Center,
-        ) { Text(label, color = if (on) c.bg else c.text, fontSize = 16.sp, fontWeight = FontWeight.SemiBold, maxLines = 1) }
+        ) { Text(label, color = if (on) c.bg else c.text, fontSize = 15.sp, fontWeight = FontWeight.SemiBold, maxLines = 1) }
     }
 }
 
@@ -254,7 +259,7 @@ fun ShelfTitle(title: String, c: AppColors, modifier: Modifier = Modifier, note:
             title, color = c.text, fontSize = 20.sp, fontWeight = FontWeight.Bold, maxLines = 2, overflow = TextOverflow.Ellipsis,
             modifier = Modifier.weight(1f).alignByBaseline().semantics { heading() },
         )
-        if (note.isNotEmpty()) Text(note, color = c.secondary, fontSize = 16.sp, maxLines = 1, modifier = Modifier.alignByBaseline())
+        if (note.isNotEmpty()) Text(note, color = c.secondary, fontSize = 15.sp, maxLines = 1, modifier = Modifier.alignByBaseline())
     }
 }
 
@@ -269,8 +274,8 @@ fun RuleRow(
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Icon(icon, 22.dp, ink)
-        Text(label, color = ink, fontSize = 18.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(start = 16.dp, end = 12.dp))
-        Text(value, color = c.secondary, fontSize = 17.sp, maxLines = 1, overflow = TextOverflow.Ellipsis, textAlign = TextAlign.End, modifier = Modifier.weight(1f))
+        Text(label, color = ink, fontSize = 17.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(start = 16.dp, end = 12.dp))
+        Text(value, color = c.secondary, fontSize = 15.sp, maxLines = 1, overflow = TextOverflow.Ellipsis, textAlign = TextAlign.End, modifier = Modifier.weight(1f))
         if (more != null) Icon(more, 18.dp, ink, Modifier.padding(start = 8.dp))
         end()
     }
@@ -279,7 +284,7 @@ fun RuleRow(
 /** The line between such rows. */
 @Composable
 fun Rule(c: AppColors, modifier: Modifier = Modifier) {
-    Box(modifier.fillMaxWidth().height(2.dp).background(c.border))
+    Box(modifier.fillMaxWidth().height(1.dp).background(c.border))
 }
 
 /** A line kept from a book: a white card under a strip in the highlight's colour. */

@@ -88,6 +88,7 @@ struct RootView: View {
                     case .catalog: CatalogView()
                     case .finished(let id): FinishedView(id: id)
                     case .year(let y): YearView(year: y)
+                    case .settings: SettingsView()
                     case .friend(let id): FriendView(id: id)
                     case .together(let id): TogetherView(id: id)
                     case .pickFriends(let p): PickFriendsView(pick: p)
@@ -133,13 +134,10 @@ private struct TabBar: View {
     var body: some View {
         let tabs = Tab.allCases.filter { $0 != .friends || Friends.shared.on }
         HStack(spacing: 0) {
-            ForEach(tabs, id: \.self) { t in
-                if t != tabs.first { Spacer(minLength: 0) }
-                item(t)
-            }
+            ForEach(tabs, id: \.self) { t in item(t) }
         }
         .frame(maxWidth: 460)
-        .padding(.horizontal, WALL).padding(.top, 8).padding(.bottom, 4)
+        .padding(.horizontal, 12).padding(.top, 8).padding(.bottom, 2)
         .frame(maxWidth: .infinity)
         .background(c.card, ignoresSafeAreaEdges: [.bottom, .horizontal])
         .accessibilityElement(children: .contain)
@@ -153,15 +151,13 @@ private struct TabBar: View {
             if !on { Haptics.select() }
             router.tab = t
         } label: {
-            HStack(spacing: 9) {
-                Image(systemName: icon).font(.system(size: 19, weight: .semibold))
-                if on { Text(label).font(.app(17, .semibold)).lineLimit(1).fixedSize() }
+            VStack(spacing: 3) {
+                Image(systemName: icon).font(.system(size: 18, weight: .semibold)).foregroundStyle(on ? c.bg : c.text)
+                    .frame(width: 58, height: 32).background(on ? c.text : .clear, in: Capsule())
+                Text(label).font(.app(13, on ? .bold : .medium)).foregroundStyle(on ? c.text : c.secondary).lineLimit(1)
             }
-            .foregroundStyle(on ? c.bg : c.text)
-            .padding(.horizontal, on ? 19 : 0)
-            .frame(minWidth: 52, minHeight: 48)
-            .background(on ? c.text : .clear, in: Capsule())
-            .contentShape(Capsule())
+            .frame(maxWidth: .infinity)
+            .contentShape(Rectangle())
         }
         .buttonStyle(CardPress())
         .accessibilityLabel(label)

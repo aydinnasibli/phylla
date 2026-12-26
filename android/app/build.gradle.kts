@@ -56,6 +56,10 @@ android {
 
     packaging {
         resources.excludes += "/META-INF/{AL2.0,LGPL2.1}"
+        // Listen mode's own voice needs a 64-bit ARM phone; others use the phone's voices (see Voices).
+        jniLibs.excludes += listOf("lib/armeabi-v7a/libonnxruntime*.so", "lib/x86/libonnxruntime*.so", "lib/x86_64/libonnxruntime*.so")
+        // Packed inside the APK, which every update downloads whole.
+        jniLibs.useLegacyPackaging = true
     }
 }
 
@@ -74,6 +78,7 @@ dependencies {
     implementation(libs.androidx.credentials.play)
     implementation(libs.googleid)
     implementation(libs.kotlinx.coroutines.android)
+    implementation(libs.onnxruntime)
     implementation(platform(libs.compose.bom))
     implementation(libs.compose.ui)
     implementation(libs.compose.foundation)

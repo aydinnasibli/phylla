@@ -30,8 +30,8 @@ struct FinishedView: View {
         return ScrollView {
             LazyVStack(alignment: .leading, spacing: 0) {
                 BookScene(book: book, c: c).padding(.horizontal, -WALL)
-                Text(book.title).font(.app(34, .bold)).foregroundStyle(c.text).padding(.top, 24)
-                if !book.author.isEmpty { Text(book.author).font(.app(18)).foregroundStyle(c.secondary).padding(.top, 4) }
+                Text(book.title).font(.app(30, .bold)).foregroundStyle(c.text).padding(.top, 24)
+                if !book.author.isEmpty { Text(book.author).font(.app(17)).foregroundStyle(c.secondary).padding(.top, 4) }
                 if let at = book.finishedAt { Text("Finished on \(formatLongDate(at))").font(.app(17)).foregroundStyle(c.secondary).padding(.top, 10) }
                 TileGrid(
                     tiles: [

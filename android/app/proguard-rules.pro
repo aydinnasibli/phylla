@@ -6,3 +6,6 @@
 # Credential Manager finds Google's side of itself by name.
 -if class androidx.credentials.CredentialManager
 -keep class androidx.credentials.playservices.** { *; }
+
+# ONNX Runtime's native side finds its Java classes by name.
+-keep class ai.onnxruntime.** { *; }

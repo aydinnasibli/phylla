@@ -14,6 +14,11 @@ then copy, look it up, translate or share it. The menu's Highlight tool marks
 text like a highlighter: tap or drag over it, and add a note to what you
 marked. Long-press a book in the library for its options.
 
+The menu's speaker reads the book aloud, also with the screen locked. The first
+time on Wi-Fi it fetches Phylla's own voice, Man 1 (201 MB, once), and until
+it's there one of the phone's voices reads. The bar's voice button switches
+between them or deletes Man 1.
+
 Searching (in a book, in the library and in Notes) ignores
 capitals, accents and the Turkish dotted and dotless i: "istanbul" finds
 "İstanbul" and "kirmizi" finds "Kırmızı". Page numbers are fixed for a given
@@ -25,7 +30,7 @@ from its text; set it by hand on the book's own page,
 under About this file.
 
 Books open from other apps too ("Open with" on Android, "Open in" / Share on
-iPhone). The You tab backs up highlights, notes and reading places
+iPhone). Settings, in the You tab, backs up highlights, notes and reading places
 to a file and restores them on any phone (the same file works on both apps),
 and shows the crash log if the app ever hit an error.
 
@@ -36,12 +41,14 @@ ios/
   Phylla.xcodeproj        the iPhone/iPad app (scheme "Phylla")
   Phylla/                 SwiftUI screens, the WebView host, platform glue
   PhyllaCore/             Swift package: converters, library, reader logic (+ tests)
+  fetch-onnxruntime.sh    fetches the library that runs Listen mode's own voice
 android/
   app/                   the Compose app, the WebView host, the updater
   core/                  pure-Kotlin module: converters, library, reader logic (+ tests)
 shared/
   reader-page/           TypeScript source of the book page (built into assets/reader/page.html)
-  assets/                bundled into both apps: reader/page.html, fonts/, hyphenation/
+  assets/                bundled into both apps: reader/page.html, fonts/, hyphenation/,
+                         voice.json (where Listen mode's own voice is fetched from)
   brand/                 icon artwork
 signing/                 the Android release keystore (keep it: see below)
 ```
@@ -84,6 +91,9 @@ Once: install Xcode, sign in under Xcode → Settings → Accounts, connect the
 iPhone, tap **Trust**, and turn on Developer Mode (Settings → Privacy &
 Security).
 
+Run `ios/fetch-onnxruntime.sh` once too: it fetches ONNX Runtime (139 MB, not
+kept in git), which runs Listen mode's own voice.
+
 Then open `ios/Phylla.xcodeproj`, pick the iPhone and press ▶ (or use the
 Release configuration for a build that starts faster). The first time, trust
 the developer on the phone: Settings → General → VPN & Device Management.
@@ -94,6 +104,22 @@ Installing over the app keeps its books, highlights and settings.
 ```sh
 cd ios/PhyllaCore && swift test   # core unit tests
 ```
+
+## Listen mode's own voice
+
+Man 1 is [Supertonic 3](https://huggingface.co/supertone-oss-archive/supertonic-3)
+(voice M1) with its weights stored as 16-bit numbers, which halves its size. It
+runs on the phone with ONNX Runtime, two threads, no network. Phones that are
+too slow or have too little memory, 32-bit Android ones, and books in a language
+it doesn't speak keep the phone's voices.
+
+`shared/assets/voice.json` lists its files and where they are; with an empty
+`url` the apps offer only the phone's voices. The voice's license (OpenRAIL-M)
+has to go with it wherever it's shared: it's among the files, and in the apps
+under Settings → Voice license.
+
+ONNX Runtime stays at 1.28.0 in both apps: from 1.29 on it reports usage to
+Microsoft unless told not to.
 
 ## The book page
 

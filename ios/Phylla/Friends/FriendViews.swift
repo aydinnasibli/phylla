@@ -97,8 +97,8 @@ struct FriendView: View {
                         CoverBox(key: b.id, title: b.title, author: b.author, width: 40, radius: 3) { EmptyView() }
                     }
                     VStack(alignment: .leading, spacing: 2) {
-                        Text(b.title).font(.app(18, .semibold)).foregroundStyle(c.text).lineLimit(2)
-                        Text(under.joined(separator: ", ")).font(.app(16)).foregroundStyle(c.secondary).lineLimit(1)
+                        Text(b.title).font(.app(17, .semibold)).foregroundStyle(c.text).lineLimit(2)
+                        Text(under.joined(separator: ", ")).font(.app(15)).foregroundStyle(c.secondary).lineLimit(1)
                     }
                     .multilineTextAlignment(.leading).frame(maxWidth: .infinity, alignment: .leading)
                 }
@@ -169,7 +169,7 @@ struct TogetherView: View {
         HStack(spacing: 18) {
             ReadingCover(r: r, width: 76)
             VStack(alignment: .leading, spacing: 5) {
-                Text(r.title).font(.app(26, .bold)).foregroundStyle(c.text).accessibilityAddTraits(.isHeader)
+                Text(r.title).font(.app(22, .bold)).foregroundStyle(c.text).accessibilityAddTraits(.isHeader)
                 Text(r.joined ? "You\(r.members.count > 1 ? (r.members.count > 2 ? ", " : " and ") : "")\(r.members.count > 1 ? withWhom(r) : "")" : r.author)
                     .font(.app(17)).foregroundStyle(c.secondary)
             }
@@ -177,7 +177,7 @@ struct TogetherView: View {
         .padding(.bottom, 24)
         if !r.joined {
             Text("\(friends.nameOf(r.by)) wants to read this with you. If you join, everyone here sees how far you are in this book, and your highlights in it, and you can all comment on them.")
-                .font(.app(18)).lineSpacing(3).foregroundStyle(c.text)
+                .font(.app(17)).lineSpacing(3).foregroundStyle(c.text)
             WideButton(label: "Join", c: c) { friends.answerReading(id, join: true) }.padding(.top, 20)
             TextButton(label: "No thanks", c: c) { friends.answerReading(id, join: false) { leave() } }.padding(.top, 4)
             SmallHeading(text: "Readers", c: c)
@@ -345,7 +345,7 @@ private struct StopRow: View {
                 if n.kind == .reaction {
                     Text(n.body ?? "").font(.system(size: 26))
                 } else {
-                    Text(n.body ?? "").font(.app(19, .semibold))
+                    Text(n.body ?? "").font(.app(17, .semibold))
                 }
                 if let quote = n.quote, !quote.isEmpty { Text("“\(quote)”").font(.quote(15)).lineLimit(3) }
                 Text("\(friends.nameOf(n.by)), \(friends.isWaiting(n.id) ? "not sent yet" : percentText(n.at))").font(.app(15))
@@ -394,7 +394,7 @@ struct PickFriendsView: View {
         let already = Set(pick.reading.flatMap(friends.reading)?.members.map(\.id) ?? [])
         let list = (friends.home?.friends ?? []).filter { !already.contains($0.id) }
         Page(title: "Read with", c: c) {
-            Text(pick.title).font(.app(26, .bold)).foregroundStyle(c.text).padding(.bottom, 14)
+            Text(pick.title).font(.app(22, .bold)).foregroundStyle(c.text).padding(.bottom, 14)
             if list.isEmpty {
                 Text(already.isEmpty ? "Invite a friend first." : "All your friends are already here.").font(.app(15)).foregroundStyle(c.secondary)
                     .padding(.bottom, 14)
@@ -405,7 +405,7 @@ struct PickFriendsView: View {
                     Button { if on { picked.removeAll { $0 == f.id } } else { picked.append(f.id) } } label: {
                         CardRow {
                             Initial(id: f.id, name: f.name)
-                            Text(f.name).font(.app(18, .semibold)).foregroundStyle(c.text).frame(maxWidth: .infinity, alignment: .leading)
+                            Text(f.name).font(.app(17, .semibold)).foregroundStyle(c.text).frame(maxWidth: .infinity, alignment: .leading)
                             if on { Image(systemName: "checkmark").fontWeight(.bold).foregroundStyle(c.text) }
                         }
                     }

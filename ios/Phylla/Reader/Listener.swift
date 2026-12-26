@@ -3,8 +3,8 @@ import PhyllaCore
 import MediaPlayer
 import Observation
 
-// Listen mode: the book read aloud by the phone's own voices, with the page
-// following along. It goes on with the screen locked or in other apps, with
+// Listen mode: the book read aloud by Phylla's own voice (Voices) or the
+// phone's, with the page following along. It goes on with the screen locked or in other apps, with
 // play and pause on the lock screen and headphones, until it's stopped or the
 // book is closed.
 
@@ -28,12 +28,29 @@ func speedLabel(_ s: Double) -> String { "\(s.formatted(.number.precision(.fract
     private(set) var current: SpokenPiece?
     private(set) var speed: Double
     private(set) var voiceId: String?
+    /// Phylla's own voice is the one speaking.
+    private(set) var natural = false
+    /// Its next sentence is still being made.
+    private(set) var waiting = false
 
     @ObservationIgnored var lang: String?
     @ObservationIgnored var pageMode = true
+    /// Scroll mode: the page slides along to a place; false if it can't (it isn't near).
+    @ObservationIgnored var onSlide: (Position) -> Bool = { _ in false }
+    /// The person moved the page off the word being said, a moment ago.
+    @ObservationIgnored private var theirs = false
     @ObservationIgnored private var active = true
     /// Pieces handed to the voice and not said yet, the one being said first.
-    @ObservationIgnored private var queue: [(piece: SpokenPiece, utterance: AVSpeechUtterance)] = []
+    @ObservationIgnored private var queue: [Queued] = []
+    /// Phylla's own voice, while it's in use.
+    @ObservationIgnored private var speaker: NaturalSpeaker?
+    /// It couldn't be used this time (it failed, or was too slow for the speed).
+    @ObservationIgnored private var naturalOff = false
+    /// It takes over once this sentence is said.
+    @ObservationIgnored private var naturalNext = false
+    @ObservationIgnored private var nextN = 0
+    /// The queue is with Phylla's voice, not only shown (what's picked while paused isn't sent until it plays).
+    @ObservationIgnored private var sent = false
     /// No more text after the queue.
     @ObservationIgnored private var ended = false
     @ObservationIgnored private var word: Position?
@@ -43,6 +60,14 @@ func speedLabel(_ s: Double) -> String { "\(s.formatted(.number.precision(.fract
     @ObservationIgnored private var moved: Cancellable?
     @ObservationIgnored private var saidSince: Date?
     @ObservationIgnored private var observers: [NSObjectProtocol] = []
+
+    private struct Queued {
+        let piece: SpokenPiece
+        /// Its number with Phylla's voice.
+        let n: Int
+        /// With the phone's.
+        let utterance: AVSpeechUtterance?
+    }
 
     private static let SPEED = "listenSpeed"
     private static func voiceKey(_ lang: String) -> String { "listenVoice.\(lang)" }
@@ -85,14 +110,75 @@ func speedLabel(_ s: Double) -> String { "\(s.formatted(.number.precision(.fract
 
     func setVoice(_ v: AVSpeechSynthesisVoice) {
         UserDefaults.standard.set(v.identifier, forKey: Self.voiceKey(code))
+        Voices.shared.setWanted(code, false)
+        dropNatural()
         voiceId = v.identifier
         again()
+    }
+
+    /// Phylla's own voice can be picked for this book.
+    var naturalOffered: Bool { Voices.shared.offered(code) }
+
+    /// Used at once when it's here, fetched first when it isn't.
+    func setNatural() {
+        Voices.shared.setWanted(code, true)
+        naturalOff = false
+        if Voices.shared.ready { takeUpNatural() } else { Voices.shared.fetch(byHand: true) }
+    }
+
+    func deleteNatural() {
+        let was = natural
+        naturalOff = true
+        dropNatural()
+        Voices.shared.delete()
+        if was { phoneVoice() }
+    }
+
+    private var naturalUsable: Bool { !naturalOff && naturalOffered && Voices.shared.wanted(code) && Voices.shared.ready }
+
+    private func takeUpNatural() {
+        guard !natural, playing != nil, naturalUsable else { return }
+        useNatural()
+        again()
+    }
+
+    /// It has come while a phone's voice was speaking: from the next sentence on.
+    private func naturalCame() {
+        if playing == true { naturalNext = true } else { takeUpNatural() }
+    }
+
+    private func useNatural() {
+        guard let l = voiceLang(code) else { return }
+        silence()
+        speaker = NaturalSpeaker(dir: Voices.shared.dir, lang: l, speed: speed) { [weak self] in self?.spoke($0) }
+        natural = true
+    }
+
+    private func dropNatural() {
+        guard natural else { return }
+        silence()
+        speaker?.close()
+        speaker = nil
+        natural = false
+        waiting = false
+    }
+
+    /// From Phylla's voice to the phone's, from the word being said.
+    private func phoneVoice() {
+        dropNatural()
+        if let v = pickVoice() {
+            voiceId = v.identifier
+            again()
+        } else if playing != nil {
+            stop()
+            noVoice()
+        }
     }
 
     func setSpeed(_ s: Double) {
         UserDefaults.standard.set(s, forKey: Self.SPEED)
         speed = s
-        again()
+        if let speaker { speaker.setSpeed(s) } else { again() }
     }
 
     /// From the word being said, with the new voice or speed.
@@ -104,12 +190,13 @@ func speedLabel(_ s: Double) -> String { "\(s.formatted(.number.precision(.fract
     // MARK: - playing
 
     func start() {
-        guard let v = pickVoice() else {
-            Alerts.alert(
-                "No voice for this book’s language", "Add one in Settings → Accessibility → Read & Speak → Voices. If the language is wrong, change it in the book’s details.")
-            return
+        Voices.shared.onReady = { [weak self] in self?.naturalCame() }
+        let own = naturalUsable
+        if !own {
+            if !naturalOff, naturalOffered, Voices.shared.wanted(code) { Voices.shared.fetchIfFree() }
+            guard pickVoice() != nil else { return noVoice() }
         }
-        voiceId = v.identifier
+        voiceId = pickVoice()?.identifier
         do {
             try AVAudioSession.sharedInstance().setCategory(.playback, mode: .spokenAudio)
             try AVAudioSession.sharedInstance().setActive(true)
@@ -117,9 +204,15 @@ func speedLabel(_ s: Double) -> String { "\(s.formatted(.number.precision(.fract
             Alerts.alert("Couldn’t start listening", "Another app may be using the sound. Try again in a moment.")
             return
         }
+        if own { useNatural() }
         startedInStory = place.storyEndsAt.map { place.pos.b < $0 } ?? true
         remote(true)
         begin(at: place.pos, play: true)
+    }
+
+    private func noVoice() {
+        Alerts.alert(
+            "No voice for this book’s language", "Add one in Settings → Accessibility → Read & Speak → Voices. If the language is wrong, change it in the book’s details.")
     }
 
     func toggle() {
@@ -131,7 +224,7 @@ func speedLabel(_ s: Double) -> String { "\(s.formatted(.number.precision(.fract
         guard playing == true else { return }
         playing = false
         count()
-        synth.pauseSpeaking(at: .immediate)
+        if let speaker { speaker.pause() } else { synth.pauseSpeaking(at: .immediate) }
         nowPlaying()
     }
 
@@ -141,7 +234,7 @@ func speedLabel(_ s: Double) -> String { "\(s.formatted(.number.precision(.fract
         playing = true
         saidSince = Date()
         // Taken away while paused (another app spoke, a voice was picked): from the last word.
-        if synth.isPaused { synth.continueSpeaking() } else { begin(at: word ?? place.pos, play: true) }
+        if let speaker, sent { speaker.resume() } else if speaker == nil, synth.isPaused { synth.continueSpeaking() } else { begin(at: word ?? place.pos, play: true) }
         nowPlaying()
     }
 
@@ -160,20 +253,30 @@ func speedLabel(_ s: Double) -> String { "\(s.formatted(.number.precision(.fract
         playing = nil
         current = nil
         word = nil
-        moved?.cancel()
-        queue = []
-        synth.stopSpeaking(at: .immediate)
+        stay()
+        silence()
+        dropNatural()
+        naturalNext = false
+        Voices.shared.onReady = nil
         remote(false)
         try? AVAudioSession.sharedInstance().setActive(false, options: .notifyOthersOnDeactivation)
     }
 
+    private func silence() {
+        queue = []
+        sent = false
+        speaker?.clear()
+        synth.stopSpeaking(at: .immediate)
+    }
+
     private func begin(at p: Position, play: Bool) {
         count()
-        queue = []
-        synth.stopSpeaking(at: .immediate)
+        silence()
+        stay()
         ended = false
         word = p
         playing = play
+        if play { speaker?.resume() }
         fill(from: p)
         guard let first = queue.first else {
             finished()
@@ -185,22 +288,32 @@ func speedLabel(_ s: Double) -> String { "\(s.formatted(.number.precision(.fract
         nowPlaying()
     }
 
-    /// Two pieces are always waiting, so there's no gap between sentences.
+    /// A few pieces are always waiting, so there's no gap between sentences; more of them when they take time to make.
     private func fill(from p: Position? = nil) {
         guard playing == true || p != nil else { return }
-        while queue.count < 3 && !ended {
+        while queue.count < (natural ? 6 : 3) && !ended {
             let next = queue.last.map { script.after($0.piece) } ?? p.map { script.from($0) } ?? nil
             guard let next, !(startedInStory && place.storyEndsAt.map { next.b >= $0 } == true) else {
                 ended = true
                 return
+            }
+            nextN += 1
+            let newParagraph = queue.last.map { $0.piece.b != next.b }
+            if let speaker {
+                queue.append(Queued(piece: next, n: nextN, utterance: nil))
+                if playing == true {
+                    sent = true
+                    speaker.say(nextN, next.text, pause: newParagraph.map(voicePause) ?? 0)
+                }
+                continue
             }
             let u = AVSpeechUtterance(string: next.text)
             u.voice = voiceId.flatMap { AVSpeechSynthesisVoice(identifier: $0) }
             // The voices' own scale isn't a multiple: twice the speed is about a tenth more.
             let base = Double(AVSpeechUtteranceDefaultSpeechRate)
             u.rate = Float(speed < 1 ? base * (0.4 + 0.6 * speed) : base + (speed - 1) * 0.1)
-            if queue.last.map({ $0.piece.b != next.b }) == true { u.preUtteranceDelay = 0.25 }
-            queue.append((next, u))
+            if newParagraph == true { u.preUtteranceDelay = 0.25 }
+            queue.append(Queued(piece: next, n: nextN, utterance: u))
             if playing == true { synth.speak(u) }
         }
     }
@@ -211,8 +324,38 @@ func speedLabel(_ s: Double) -> String { "\(s.formatted(.number.precision(.fract
         if whole { place.markFinished() }
     }
 
-    fileprivate func utteranceBegan(_ u: ObjectIdentifier) {
-        guard let k = queue.firstIndex(where: { ObjectIdentifier($0.utterance) == u }) else { return }
+    private func place(_ u: ObjectIdentifier) -> Int? { queue.firstIndex { $0.utterance.map(ObjectIdentifier.init) == u } }
+
+    fileprivate func utteranceBegan(_ u: ObjectIdentifier) { place(u).map(began) }
+    fileprivate func utteranceEnded(_ u: ObjectIdentifier) { place(u).map(finished) }
+    fileprivate func utteranceWord(_ u: ObjectIdentifier, _ at: Int) { if place(u) == 0 { said(at) } }
+
+    private func spoke(_ e: SpeakerEvent) {
+        func place(_ n: Int) -> Int? { queue.firstIndex { $0.n == n } }
+        switch e {
+        case .began(let n): place(n).map(began)
+        case .said(let n, let at): if place(n) == 0 { said(at) }
+        case .ended(let n): place(n).map(finished)
+        case .waiting(let on): waiting = on
+        case .pace(let made, let took):
+            let pace = voicePace(made: made, took: took, speed: speed)
+            if pace == .fine { return }
+            if pace == .tooSlow { Voices.shared.tooSlow() }
+            naturalOff = true
+            phoneVoice()
+            Alerts.alert(
+                "Back to the phone’s voice",
+                pace == .tooSlow
+                    ? "This phone isn’t fast enough for \(NATURAL_VOICE)."
+                    : "This phone isn’t fast enough for \(NATURAL_VOICE) at \(speedLabel(speed)). Pick a lower speed, then \(NATURAL_VOICE) again.")
+        case .failed:
+            naturalOff = true
+            phoneVoice()
+        }
+    }
+
+    /// The piece at `k` in the queue has begun: those before it are done.
+    private func began(_ k: Int) {
         queue.removeFirst(k)
         let p = queue[0].piece
         current = p
@@ -220,18 +363,25 @@ func speedLabel(_ s: Double) -> String { "\(s.formatted(.number.precision(.fract
         fill()
     }
 
-    fileprivate func utteranceEnded(_ u: ObjectIdentifier) {
-        guard let k = queue.firstIndex(where: { ObjectIdentifier($0.utterance) == u }) else { return }
+    private func finished(_ k: Int) {
+        let p = queue[k].piece
         queue.removeFirst(k + 1)
         count()
         if playing == true { saidSince = Date() }
-        if queue.isEmpty { fill(from: current.map { Position(b: $0.b, o: $0.e) }) }
+        if naturalNext {
+            naturalNext = false
+            if naturalUsable {
+                useNatural()
+                return begin(at: Position(b: p.b, o: p.e), play: playing == true)
+            }
+        }
+        if queue.isEmpty { fill(from: Position(b: p.b, o: p.e)) }
         if queue.isEmpty { finished() }
     }
 
-    fileprivate func utteranceWord(_ u: ObjectIdentifier, _ at: Int) {
-        guard let q = queue.first, ObjectIdentifier(q.utterance) == u else { return }
-        said(Position(b: q.piece.b, o: q.piece.s + at))
+    private func said(_ at: Int) {
+        guard let p = queue.first?.piece else { return }
+        said(Position(b: p.b, o: p.s + at))
     }
 
     private func said(_ p: Position) {
@@ -264,25 +414,45 @@ func speedLabel(_ s: Double) -> String { "\(s.formatted(.number.precision(.fract
             asked = nil
             return
         }
+        // The person just went elsewhere: `moved` decides who follows whom.
+        if theirs { return }
         if let a = asked, a.from == place.pos, Date().timeIntervalSince(a.at) < 1.5 { return }
         // Just past the page: it turns. Anywhere else (or a turn that didn't come): straight there.
-        let next = pageMode && asked == nil && place.end.map { $0.b == p.b ? p.o - $0.o < 400 : p.b == $0.b + 1 } == true
+        let next = pageMode && asked == nil && justPast(p)
         asked = (place.pos, Date())
-        if next { onTurn() } else { place.goTo(p, remember: false, quiet: true) }
+        if next { onTurn() } else if pageMode || !onSlide(p) { place.goTo(p, remember: false, quiet: true) }
+    }
+
+    private func justPast(_ p: Position) -> Bool {
+        place.end.map { $0.b == p.b ? (0..<400).contains(p.o - $0.o) : p.b == $0.b + 1 } == true
+    }
+
+    private func stay() {
+        theirs = false
+        moved?.cancel()
     }
 
     /// The page shows another place. Not one asked for here: the person went there, and the voice follows.
     func pageMoved() {
         guard playing != nil, active, let w = word else { return }
-        moved?.cancel()
+        stay()
         if visible(w) {
             asked = nil
             return
         }
         guard asked == nil else { return }
-        moved = after(500) { [weak self] in
-            guard let self, self.playing != nil, let w = self.word, !self.visible(w) else { return }
-            self.begin(at: self.place.pos, play: self.playing == true)
+        theirs = true
+        // Scrolling tells its place twice a second: only once it has come to rest.
+        moved = after(pageMode ? 500 : 900) { [weak self] in
+            guard let self else { return }
+            self.theirs = false
+            guard self.playing != nil, let w = self.word, !self.visible(w) else { return }
+            // Scrolled only a little back: the page goes on with the voice, not the voice back a screen.
+            if !self.pageMode && self.justPast(w) {
+                self.follow(w)
+            } else {
+                self.begin(at: self.place.pos, play: self.playing == true)
+            }
         }
     }
 
@@ -294,6 +464,7 @@ func speedLabel(_ s: Double) -> String { "\(s.formatted(.number.precision(.fract
         }
         active = on
         asked = nil
+        stay()
         if on, playing != nil, let w = word { follow(w) }
     }
 

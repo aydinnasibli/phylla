@@ -180,9 +180,9 @@ private fun SharedRow(b: SharedBook, mine: BookEntry?, friend: String, name: Str
         CardRow(menu) {
             SharedCover(b, mine, 40.dp)
             Column(Modifier.weight(1f)) {
-                Text(b.title, color = c.text, fontSize = 18.sp, fontWeight = FontWeight.SemiBold, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                Text(b.title, color = c.text, fontSize = 17.sp, fontWeight = FontWeight.SemiBold, maxLines = 2, overflow = TextOverflow.Ellipsis)
                 val under = listOfNotNull(if (b.finished) null else percentText(b.percent), if (mine != null) "In your library" else null, b.author.ifEmpty { null })
-                Text(under.joinToString(", "), color = c.secondary, fontSize = 16.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Text(under.joinToString(", "), color = c.secondary, fontSize = 15.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
         }
     }
@@ -219,7 +219,7 @@ fun TogetherScreen(id: String) {
             Row(Modifier.padding(bottom = 24.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(18.dp)) {
                 ReadingCover(r, copy, 76.dp)
                 Column(verticalArrangement = Arrangement.spacedBy(5.dp)) {
-                    Text(r.title, color = c.text, fontSize = 26.sp, lineHeight = 31.sp, fontWeight = FontWeight.Bold, modifier = Modifier.semantics { heading() })
+                    Text(r.title, color = c.text, fontSize = 22.sp, lineHeight = 27.sp, fontWeight = FontWeight.Bold, modifier = Modifier.semantics { heading() })
                     val who = when {
                         !joined -> r.author
                         r.members.size < 2 -> "You"
@@ -232,7 +232,7 @@ fun TogetherScreen(id: String) {
             if (!joined) {
                 Text(
                     "${Friends.nameOf(r.by)} wants to read this with you. If you join, everyone here sees how far you are in this book, and your highlights in it, and you can all comment on them.",
-                    color = c.text, fontSize = 18.sp, lineHeight = 25.sp,
+                    color = c.text, fontSize = 17.sp, lineHeight = 25.sp,
                 )
                 WideButton("Join", c, Modifier.padding(top = 20.dp)) { Friends.answerReading(id, true) }
                 LineButton("No thanks", c, Modifier.padding(top = 4.dp)) { Friends.answerReading(id, false) { if (Nav.top == Route.Together(id)) Nav.back() } }
@@ -401,7 +401,7 @@ private fun LockedStop(s: Stop.Locked, c: AppColors) {
 fun LockedLine(count: Int, at: Double, c: AppColors) {
     Row(Modifier.padding(horizontal = 4.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         Icon("lock-closed-outline", 16.dp, c.secondary)
-        Text(if (count == 1) "1 more, at ${percentText(at)}" else "$count more further on, the next at ${percentText(at)}", color = c.secondary, fontSize = 16.sp)
+        Text(if (count == 1) "1 more, at ${percentText(at)}" else "$count more further on, the next at ${percentText(at)}", color = c.secondary, fontSize = 15.sp)
     }
 }
 
@@ -441,7 +441,7 @@ fun PickFriendsScreen(route: Route.PickFriends) {
     val friends = Friends.home?.friends?.filter { it.id !in already } ?: emptyList()
     LaunchedEffect(Unit) { Friends.refresh() }
     Page("Read with") {
-        item { Text(route.title, color = c.text, fontSize = 26.sp, lineHeight = 31.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(bottom = 14.dp)) }
+        item { Text(route.title, color = c.text, fontSize = 22.sp, lineHeight = 27.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(bottom = 14.dp)) }
         if (friends.isEmpty()) {
             item { Text(if (already.isEmpty()) "Invite a friend first." else "All your friends are already here.", color = c.secondary, fontSize = 17.sp, modifier = Modifier.padding(bottom = 14.dp)) }
         }
@@ -451,7 +451,7 @@ fun PickFriendsScreen(route: Route.PickFriends) {
                     val on = f.id in picked
                     CardRow({ picked = if (on) picked - f.id else picked + f.id }, label = "${f.name}, ${if (on) "picked" else "not picked"}") {
                         Initial(f.id, f.name)
-                        Text(f.name, color = c.text, fontSize = 18.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
+                        Text(f.name, color = c.text, fontSize = 17.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
                         if (on) Icon("checkmark", 22.dp, c.text)
                     }
                 }

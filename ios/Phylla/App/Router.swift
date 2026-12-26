@@ -22,6 +22,8 @@ enum Route: Hashable {
     case finished(String)
     /// A year in review.
     case year(Int)
+    /// The account, backups and the app itself.
+    case settings
     /// A friend's shelf.
     case friend(String)
     /// A book read together.
@@ -111,6 +113,7 @@ struct ReaderRoute: Identifiable, Hashable {
         case .catalog?: return "/catalog"
         case .finished(let id)?: return "/finished/\(id)"
         case .year(let y)?: return "/year/\(y)"
+        case .settings?: return "/settings"
         case .friend?: return "/friend"
         case .together?: return "/together"
         case .pickFriends?: return "/together/friends"
@@ -153,7 +156,7 @@ enum OpenWith {
             case .failed(.other):
                 Alerts.alert(
                     "Couldn’t add this book",
-                    "Something went wrong while adding it. Try opening it again; if it keeps happening, the crash log in the You tab says what went wrong.")
+                    "Something went wrong while adding it. Try opening it again; if it keeps happening, the crash log says what went wrong (in the You tab, under Settings).")
             case .failed(.unreadable):
                 Alerts.alert(
                     "Couldn’t open this file",
@@ -183,7 +186,7 @@ enum CrashDialogs {
     static func noteLastCrash() {
         guard let c = AppModel.shared.crashLog.takeUnseenFatal() else { return }
         Alerts.alert(
-            "The app closed because of an error", "\(c.message)\n\nIt’s kept in the crash log (in the You tab).",
+            "The app closed because of an error", "\(c.message)\n\nIt’s kept in the crash log (in the You tab, under Settings).",
             [AlertButton("Share report") { share() }, AlertButton("OK", .cancel)])
     }
 

@@ -55,11 +55,11 @@ import com.aydinnasibli.phylla.core.social.SharedBook
 import com.aydinnasibli.phylla.library.Cover
 import com.aydinnasibli.phylla.library.CoverBox
 import com.aydinnasibli.phylla.library.coverColor
-import com.aydinnasibli.phylla.looking.AppSwitch
 import com.aydinnasibli.phylla.ui.Action
 import com.aydinnasibli.phylla.ui.AlertButton
 import com.aydinnasibli.phylla.ui.Alerts
 import com.aydinnasibli.phylla.ui.AppColors
+import com.aydinnasibli.phylla.ui.AppSwitch
 import com.aydinnasibli.phylla.ui.ButtonStyle
 import com.aydinnasibli.phylla.ui.Dialogs
 import com.aydinnasibli.phylla.ui.Feedback
@@ -127,7 +127,7 @@ fun ActionLine(icon: String, text: String, c: AppColors, danger: Boolean = false
     val color = if (danger) c.danger else c.text
     CardRow(onClick) {
         Icon(icon, 20.dp, color)
-        Text(text, color = color, fontSize = 18.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
+        Text(text, color = color, fontSize = 17.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
     }
 }
 
@@ -161,8 +161,8 @@ fun MemberRow(m: Member, c: AppColors) {
         Initial(m.id, m.name)
         Column(Modifier.weight(1f)) {
             Row {
-                Text(if (m.id == Friends.meId) "You" else m.name, color = c.text, fontSize = 18.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
-                Text(if (!m.joined) "Invited" else if (m.percent >= 1) "Finished" else percentText(m.percent), color = c.secondary, fontSize = 16.sp)
+                Text(if (m.id == Friends.meId) "You" else m.name, color = c.text, fontSize = 17.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
+                Text(if (!m.joined) "Invited" else if (m.percent >= 1) "Finished" else percentText(m.percent), color = c.secondary, fontSize = 15.sp)
             }
             if (m.joined) ProgressBar(m.percent, c.text, c.border, Modifier.padding(top = 8.dp), height = 4.dp)
         }
@@ -180,7 +180,7 @@ fun passageWord(notes: List<ReadingNote>): String {
 fun SwitchRow(title: String, text: String, on: Boolean, c: AppColors, onChange: (Boolean) -> Unit) {
     CardRow({ onChange(!on) }) {
         Column(Modifier.weight(1f)) {
-            Text(title, color = c.text, fontSize = 18.sp, fontWeight = FontWeight.SemiBold)
+            Text(title, color = c.text, fontSize = 17.sp, fontWeight = FontWeight.SemiBold)
             Text(text, color = c.secondary, fontSize = 15.sp, lineHeight = 20.sp, modifier = Modifier.padding(top = 2.dp))
         }
         AppSwitch(on, c, onChange)
@@ -200,7 +200,7 @@ fun NoteLine(reading: String, n: ReadingNote, c: AppColors, onOpen: (() -> Unit)
                 )
                 Text(if (waiting) "Not sent yet" else percentText(n.at), color = c.secondary, fontSize = 15.sp)
             }
-            if (n.kind == NOTE) Text(n.body, color = c.text, fontSize = 19.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(top = 4.dp))
+            if (n.kind == NOTE) Text(n.body, color = c.text, fontSize = 17.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(top = 4.dp))
             Text("“${n.quote}”", color = c.secondary, fontFamily = QuoteFont, fontSize = 15.sp, lineHeight = 22.sp, maxLines = 3, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 6.dp))
         }
         Box(Modifier.tap({ noteMenu(reading, n) }, label = "More").size(44.dp), contentAlignment = Alignment.Center) { Icon("ellipsis-horizontal", 18.dp, c.secondary) }

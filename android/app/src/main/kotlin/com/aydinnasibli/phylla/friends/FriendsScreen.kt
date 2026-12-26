@@ -22,6 +22,7 @@ import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
@@ -45,6 +46,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.autofill.ContentType
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.toArgb
+import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.clearAndSetSemantics
@@ -57,6 +59,7 @@ import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.aydinnasibli.phylla.PhyllaApp
@@ -66,16 +69,20 @@ import com.aydinnasibli.phylla.cards.WideButton
 import com.aydinnasibli.phylla.core.library.BookEntry
 import com.aydinnasibli.phylla.core.library.spineHeight
 import com.aydinnasibli.phylla.core.library.spineWidth
+import com.aydinnasibli.phylla.core.reader.plural
 import com.aydinnasibli.phylla.core.reader.web.Type
+import com.aydinnasibli.phylla.core.social.Comment
 import com.aydinnasibli.phylla.core.social.Friend
 import com.aydinnasibli.phylla.core.social.FriendShelf
 import com.aydinnasibli.phylla.core.social.FriendsError
 import com.aydinnasibli.phylla.core.social.FriendsHome
 import com.aydinnasibli.phylla.core.social.MIN_PASSWORD
 import com.aydinnasibli.phylla.core.social.Member
+import com.aydinnasibli.phylla.core.social.REACTION
 import com.aydinnasibli.phylla.core.social.Reading
 import com.aydinnasibli.phylla.core.social.SharedBook
 import com.aydinnasibli.phylla.core.social.findCopy
+import com.aydinnasibli.phylla.core.social.labelPlaces
 import com.aydinnasibli.phylla.library.ShelfFacts
 import com.aydinnasibli.phylla.library.coverColor
 import com.aydinnasibli.phylla.nav.Nav
@@ -84,11 +91,16 @@ import com.aydinnasibli.phylla.ui.Action
 import com.aydinnasibli.phylla.ui.AlertButton
 import com.aydinnasibli.phylla.ui.Alerts
 import com.aydinnasibli.phylla.ui.AppColors
+import com.aydinnasibli.phylla.ui.Board
 import com.aydinnasibli.phylla.ui.ButtonStyle
+import com.aydinnasibli.phylla.ui.COLUMN_WIDTH
 import com.aydinnasibli.phylla.ui.Dialogs
 import com.aydinnasibli.phylla.ui.Feedback
+import com.aydinnasibli.phylla.ui.Icon
+import com.aydinnasibli.phylla.ui.MainButton
 import com.aydinnasibli.phylla.ui.PromptOptions
-import com.aydinnasibli.phylla.ui.RoundButton
+import com.aydinnasibli.phylla.ui.QuoteFont
+import com.aydinnasibli.phylla.ui.Rule
 import com.aydinnasibli.phylla.ui.ScreenHead
 import com.aydinnasibli.phylla.ui.Shelf
 import com.aydinnasibli.phylla.ui.SidePadding
@@ -100,6 +112,7 @@ import com.aydinnasibli.phylla.ui.columnPadding
 import com.aydinnasibli.phylla.ui.rememberStore
 import com.aydinnasibli.phylla.ui.tap
 import kotlin.math.min
+import kotlin.math.roundToInt
 
 @Composable
 fun FriendsScreen() {
@@ -114,7 +127,7 @@ fun FriendsScreen() {
     Column(Modifier.fillMaxSize().background(c.bg).imePadding()) {
         ScreenHead("Friends", c) {
             if (Friends.busy) Box(Modifier.size(44.dp), contentAlignment = Alignment.Center) { CircularProgressIndicator(Modifier.size(20.dp), color = c.secondary, strokeWidth = 2.dp) }
-            if (people) RoundButton("person-add-outline", "Invite a friend", c, onClick = { inviteMenu(context) })
+            if (people) MainButton("person-add-outline", "Invite a friend", c) { inviteMenu(context) }
         }
         Column(
             // Shelves go from edge to edge; the rest keeps to a column.
@@ -149,7 +162,7 @@ private fun Loading(c: AppColors) {
 
 @Composable
 private fun Intro(title: String, text: String, c: AppColors) {
-    Text(title, color = c.text, fontSize = 26.sp, lineHeight = 32.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(top = 4.dp).semantics { heading() })
+    Text(title, color = c.text, fontSize = 22.sp, lineHeight = 28.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(top = 4.dp).semantics { heading() })
     Text(text, color = c.secondary, fontSize = 17.sp, lineHeight = 23.sp, modifier = Modifier.padding(top = 8.dp, bottom = 20.dp))
 }
 
@@ -222,7 +235,7 @@ private fun Providers(c: AppColors) {
     GoogleButton(c.dark) { Friends.enterWithGoogle(activity) }
     Row(Modifier.fillMaxWidth().padding(vertical = 16.dp), Arrangement.spacedBy(12.dp), Alignment.CenterVertically) {
         Box(Modifier.weight(1f).height(1.dp).background(c.border))
-        Text("or", color = c.secondary, fontSize = 14.sp)
+        Text("or", color = c.secondary, fontSize = 15.sp)
         Box(Modifier.weight(1f).height(1.dp).background(c.border))
     }
 }
@@ -266,7 +279,7 @@ private fun GoogleButton(dark: Boolean, onClick: () -> Unit) {
     ) {
         Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
             Image(painterResource(R.drawable.google_logo), null, Modifier.size(18.dp))
-            Text("Continue with Google", color = if (dark) Color(0xFFE3E3E3) else Color(0xFF1F1F1F), fontSize = 18.sp, fontWeight = FontWeight.Medium)
+            Text("Continue with Google", color = if (dark) Color(0xFFE3E3E3) else Color(0xFF1F1F1F), fontSize = 17.sp, fontWeight = FontWeight.Medium)
         }
     }
 }
@@ -324,32 +337,92 @@ private fun People(home: FriendsHome, side: SidePadding, c: AppColors) {
     val books = rememberStore(lib.library) { lib.books() }
     val ids = home.friends.map { it.id }
     LaunchedEffect(ids) { FriendShelves.look(ids) }
-    Column(Modifier.padding(start = side.left, end = side.right), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        Friends.trouble?.let { Text(it, color = c.secondary, fontSize = 16.sp) }
-        for (r in home.readings.filter { !it.joined }) {
-            ReadingCard(r, books, c) {
-                Text(r.title, color = c.text, fontSize = 19.sp, fontWeight = FontWeight.Bold, maxLines = 2, overflow = TextOverflow.Ellipsis)
-                Text("${Friends.nameOf(r.by)} wants to read this with you", color = c.secondary, fontSize = 16.sp, modifier = Modifier.padding(top = 4.dp))
-            }
-        }
-        for (r in home.readings.filter { it.joined }) {
-            val there = r.members.filter { it.joined }
-            ReadingCard(r, books, c, "${r.title}, reading together. " + there.joinToString(", ") { "${Friends.nameOf(it.id)} ${percentText(it.percent)}" }) {
-                Text(r.title, color = c.text, fontSize = 19.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                WhereEveryoneIs(there, c, Modifier.padding(top = 10.dp))
-            }
-        }
-        if (home.friends.isEmpty()) {
-            Column(Modifier.padding(top = 8.dp)) {
-                Text("Nobody here yet", color = c.text, fontSize = 26.sp, fontWeight = FontWeight.Bold, modifier = Modifier.semantics { heading() })
-                Text("Send a friend an invitation, then pick a book to read together.", color = c.secondary, fontSize = 18.sp, lineHeight = 25.sp, modifier = Modifier.padding(top = 8.dp))
-                WideButton("Invite a friend", c, Modifier.padding(top = 22.dp)) { Friends.sendInvite(context) }
-                LineButton("Enter a code", c, Modifier.padding(top = 6.dp), ::enterInvitation)
+    val asked = home.readings.filter { !it.joined }
+    // The one with something new first, then the one read last.
+    val joined = home.readings.filter { it.joined }.sortedWith(
+        compareByDescending<Reading> { Friends.newIn(it.id).isNotEmpty() }.thenByDescending { Friends.copyOf(it, books)?.openedAt ?: 0 }.thenByDescending { it.created },
+    )
+    val first = joined.firstOrNull()
+    if (Friends.trouble != null || asked.isNotEmpty()) {
+        Column(Modifier.padding(start = side.left, end = side.right, bottom = 20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            Friends.trouble?.let { Text(it, color = c.secondary, fontSize = 15.sp) }
+            for (r in asked) {
+                ReadingCard(r, books, c) {
+                    Text(r.title, color = c.text, fontSize = 17.sp, fontWeight = FontWeight.Bold, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                    Text("${Friends.nameOf(r.by)} wants to read this with you", color = c.secondary, fontSize = 15.sp, modifier = Modifier.padding(top = 2.dp))
+                }
             }
         }
     }
-    for (f in home.friends) FriendShelfRow(f, books, c)
+    if (first != null) Together(first, books, c)
+    if (joined.size > 1) {
+        Column(Modifier.padding(start = side.left, end = side.right, top = 20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            for (r in joined.drop(1)) {
+                ReadingCard(r, books, c, readingLabel(r)) {
+                    Text(r.title, color = c.text, fontSize = 17.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    WhereEveryoneIs(r, c, Modifier.padding(top = 10.dp))
+                }
+            }
+        }
+    }
+    if (home.friends.isEmpty()) {
+        Column(Modifier.padding(start = side.left, end = side.right, top = if (first == null) 8.dp else 26.dp)) {
+            Text("Nobody here yet", color = c.text, fontSize = 22.sp, fontWeight = FontWeight.Bold, modifier = Modifier.semantics { heading() })
+            Text("Send a friend an invitation, then pick a book to read together.", color = c.secondary, fontSize = 17.sp, lineHeight = 24.sp, modifier = Modifier.padding(top = 8.dp))
+            WideButton("Invite a friend", c, Modifier.padding(top = 22.dp)) { Friends.sendInvite(context) }
+            LineButton("Enter a code", c, Modifier.padding(top = 6.dp), ::enterInvitation)
+        }
+    }
+    home.friends.forEachIndexed { i, f -> FriendShelfRow(f, books, c, top = if (i == 0 && joined.isEmpty()) 0.dp else 20.dp) }
 }
+
+private fun readingLabel(r: Reading) =
+    "${r.title}, reading together. " + r.members.filter { it.joined }.joinToString(", ") { "${Friends.nameOf(it.id)} ${percentText(it.percent)}" }
+
+/** The book read together: on its shelf, and under it where everyone is and the last thing said. */
+@Composable
+private fun Together(r: Reading, books: List<BookEntry>, c: AppColors) {
+    val copy = Friends.copyOf(r, books)
+    val news = Friends.newIn(r.id).size
+    val alone = r.members.none { it.id != Friends.meId }
+    val latest = Friends.commentsIn(r.id).lastOrNull { it.kind != REACTION }
+    val annotations = PhyllaApp.get().lib.annotations
+    val quote = rememberStore(annotations, listOf(copy?.id, latest, Friends.saved.details[r.id])) { latest?.let { quoteOf(r.id, it, copy) } }
+    val said = latest?.let { "${Friends.nameOf(it.by)}: ${it.body}" }
+    val label = listOfNotNull(readingLabel(r), if (news > 0) plural(news, "new comment", "new comments") else null, said).joinToString(". ")
+    Column(Modifier.fillMaxWidth().tap({ Nav.pushOnce(Route.Together(r.id)) }, Feedback.CARD).clearAndSetSemantics { contentDescription = label }) {
+        Row(Modifier.fillMaxWidth().padding(start = WALL, end = WALL, top = 4.dp), verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.spacedBy(18.dp)) {
+            ReadingCover(r, copy, 104.dp)
+            Column(Modifier.weight(1f).padding(bottom = 14.dp)) {
+                Text(r.title, color = c.text, fontSize = 22.sp, lineHeight = 27.sp, fontWeight = FontWeight.Bold, maxLines = 3, overflow = TextOverflow.Ellipsis)
+                Text(if (alone) "Nobody has joined yet" else "With ${withWhom(r)}", color = c.secondary, fontSize = 15.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                if (news > 0) Text(plural(news, "new comment", "new comments"), color = c.accent, fontSize = 15.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(top = 8.dp))
+            }
+        }
+        Board(c)
+        Column(Modifier.fillMaxWidth().background(c.card).padding(horizontal = WALL, vertical = 18.dp)) {
+            WhereEveryoneIs(r, c)
+            if (latest != null) {
+                Rule(c, Modifier.padding(vertical = 16.dp))
+                Row(Modifier.widthIn(max = COLUMN_WIDTH), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                    Initial(latest.by, r.members.firstOrNull { it.id == latest.by }?.name ?: Friends.nameOf(latest.by), 32.dp)
+                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                        Text(latest.body, color = c.text, fontSize = 17.sp, lineHeight = 23.sp, fontWeight = FontWeight.SemiBold, maxLines = 3, overflow = TextOverflow.Ellipsis)
+                        if (quote != null) Text("“$quote”", color = c.secondary, fontFamily = QuoteFont, fontSize = 15.sp, lineHeight = 22.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                    }
+                }
+            }
+        }
+    }
+}
+
+/** The words a comment is about: one's own highlight's are on this phone, a friend's came with it. */
+private fun quoteOf(reading: String, said: Comment, copy: BookEntry?): String? =
+    if (said.owner == Friends.meId) {
+        copy?.let { PhyllaApp.get().lib.annotations.get(it.id).highlights.firstOrNull { h -> h.id == said.ref }?.text }
+    } else {
+        Friends.passagesOf(reading).firstOrNull { it.by == said.owner && it.ref == said.ref && !it.locked }?.quote
+    }
 
 @Composable
 private fun ReadingCard(r: Reading, books: List<BookEntry>, c: AppColors, label: String? = null, rows: @Composable () -> Unit) {
@@ -368,27 +441,30 @@ private fun ReadingCard(r: Reading, books: List<BookEntry>, c: AppColors, label:
     }
 }
 
-/** A friend's books on their shelf, and under it who they are and what they read now. */
+/** Who a friend is and what they read now, and under it their shelf. */
 @Composable
-private fun FriendShelfRow(f: Friend, mine: List<BookEntry>, c: AppColors) {
+private fun FriendShelfRow(f: Friend, mine: List<BookEntry>, c: AppColors, top: Dp) {
     val shelf = FriendShelves.shelves[f.id]
     val books = if (shelf?.sharing == true) shelf.books else emptyList()
     val now = f.now
     val status = when {
-        now != null -> if (now.percent >= 0.01) "${percentText(now.percent)} through ${now.title}" else "Started ${now.title}"
+        now != null -> if (now.percent >= 0.01) "Reading ${now.title}, ${percentText(now.percent)}" else "Started ${now.title}"
         shelf != null -> if (!shelf.sharing) "Doesn’t share a shelf" else if (books.isEmpty()) "Nothing on the shelf yet" else ""
         else -> ""
     }
-    if (books.isNotEmpty()) Shelf(c, Modifier.padding(top = 30.dp), height = 170.dp) { friendBooks(books, mine) }
     Row(
-        Modifier.fillMaxWidth().tap({ Nav.pushOnce(Route.Friend(f.id)) }, Feedback.CARD).padding(top = if (books.isEmpty()) 10.dp else 0.dp).heightIn(min = 60.dp).padding(horizontal = WALL),
+        Modifier.padding(top = top).fillMaxWidth().tap({ Nav.pushOnce(Route.Friend(f.id)) }, Feedback.CARD).heightIn(min = 60.dp).padding(horizontal = WALL, vertical = 6.dp).semantics(mergeDescendants = true) {},
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        Initial(f.id, f.name, 36.dp)
-        Text(f.name, color = c.text, fontSize = 20.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
-        Text(status, color = c.secondary, fontSize = 16.sp, textAlign = TextAlign.End, maxLines = 2, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
+        Initial(f.id, f.name, 40.dp)
+        Column(Modifier.weight(1f)) {
+            Text(f.name, color = c.text, fontSize = 20.sp, lineHeight = 25.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            if (status.isNotEmpty()) Text(status, color = c.secondary, fontSize = 15.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
+        }
+        Icon("chevron-forward", 18.dp, c.text)
     }
+    if (books.isNotEmpty()) Shelf(c, height = 170.dp) { friendBooks(books, mine) }
 }
 
 /** The book a friend reads now, cover out, and the rest spine out. */
@@ -405,15 +481,43 @@ private fun LazyListScope.friendBooks(books: List<SharedBook>, mine: List<BookEn
     }
 }
 
-/** The book as a line, and everyone on it. */
+private val PIN = 32.dp
+
+/** The book as a line, everyone on it, and their names under them. */
 @Composable
-private fun WhereEveryoneIs(members: List<Member>, c: AppColors, modifier: Modifier = Modifier) {
-    val pin = 32.dp
-    BoxWithConstraints(modifier.fillMaxWidth().height(pin), contentAlignment = Alignment.CenterStart) {
-        Box(Modifier.fillMaxWidth().height(8.dp).background(c.board, CircleShape))
-        // Whoever is furthest is drawn last, over the others.
-        for (m in members.sortedBy { it.percent }) {
-            Box(Modifier.offset(x = (maxWidth - pin) * m.percent.coerceIn(0.0, 1.0).toFloat()).size(pin).background(c.card, CircleShape), contentAlignment = Alignment.Center) { Initial(m.id, m.name, 26.dp) }
+private fun WhereEveryoneIs(r: Reading, c: AppColors, modifier: Modifier = Modifier) {
+    // Whoever is furthest is drawn last, over the others.
+    val members = r.members.filter { it.joined }.sortedBy { it.percent }
+    fun along(m: Member) = m.percent.coerceIn(0.0, 1.0)
+    Column(modifier.fillMaxWidth()) {
+        BoxWithConstraints(Modifier.fillMaxWidth().height(PIN), contentAlignment = Alignment.CenterStart) {
+            Box(Modifier.fillMaxWidth().height(8.dp).background(c.border, CircleShape))
+            for (m in members) {
+                Box(Modifier.offset(x = (maxWidth - PIN) * along(m).toFloat()).size(PIN).background(c.card, CircleShape), contentAlignment = Alignment.Center) { Initial(m.id, m.name, 28.dp) }
+            }
+        }
+        Layout(
+            { for (m in members) Text("${Friends.nameOf(m.id)} ${percentText(m.percent)}", color = c.secondary, fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis) },
+            Modifier.fillMaxWidth().padding(top = 4.dp),
+        ) { names, constraints ->
+            val room = constraints.maxWidth
+            val placed = names.map { it.measure(constraints.copy(minWidth = 0, minHeight = 0)) }
+            val gap = 10.dp.roundToPx()
+            val pin = PIN.toPx()
+            val at = labelPlaces(members.map { (room - pin) * along(it) + pin / 2 }, placed.map { it.width.toDouble() }, room.toDouble(), gap.toDouble())
+            val line = placed.maxOfOrNull { it.height } ?: 0
+            // Too many for one line: one after another, on as many as it takes.
+            var x = 0
+            var y = 0
+            val spots = placed.mapIndexed { i, p ->
+                if (at != null) return@mapIndexed at[i].roundToInt() to 0
+                if (x > 0 && x + p.width > room) {
+                    x = 0
+                    y += line
+                }
+                (x to y).also { x += p.width + gap }
+            }
+            layout(room, y + line) { placed.forEachIndexed { i, p -> p.place(spots[i].first, spots[i].second) } }
         }
     }
 }

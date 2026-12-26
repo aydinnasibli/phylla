@@ -1,5 +1,5 @@
-// Listen mode: the book read aloud by the phone's own voices, with the page
-// following along. It goes on with the screen off or in other apps, with play
+// Listen mode: the book read aloud by Phylla's own voice (Voices) or the
+// phone's, with the page following along. It goes on with the screen off or in other apps, with play
 // and pause in the notification and on headphones (ListenService), until it's
 // stopped or the book is closed.
 package com.aydinnasibli.phylla.reader
@@ -27,6 +27,10 @@ import com.aydinnasibli.phylla.core.reader.BookData
 import com.aydinnasibli.phylla.core.reader.ListenScript
 import com.aydinnasibli.phylla.core.reader.ReadingPlace
 import com.aydinnasibli.phylla.core.reader.SpokenPiece
+import com.aydinnasibli.phylla.core.reader.VoicePace
+import com.aydinnasibli.phylla.core.reader.voiceLang
+import com.aydinnasibli.phylla.core.reader.voicePace
+import com.aydinnasibli.phylla.core.reader.voicePause
 import com.aydinnasibli.phylla.ui.AlertButton
 import com.aydinnasibli.phylla.ui.Alerts
 import com.aydinnasibli.phylla.ui.ButtonStyle
@@ -70,14 +74,30 @@ class Listener(
         private set
     var voice by mutableStateOf<String?>(null)
         private set
+    /** Phylla's own voice is the one speaking. */
+    var natural by mutableStateOf(false)
+        private set
+    /** Its next sentence is still being made. */
+    var waiting by mutableStateOf(false)
+        private set
 
     var lang: String? = null
     var pageMode = true
+    /** Scroll mode: the page slides along to a place; false if it can't (it isn't near). */
+    var onSlide: (Position) -> Boolean = { false }
     private var active = true
     private var closed = false
 
     private var tts: TextToSpeech? = null
     private var ready = false
+    /** Listening starts as soon as the phone's voices are there; otherwise they're only for the menu. */
+    private var phoneStarts = false
+    /** Phylla's own voice, while it's in use. */
+    private var speaker: NaturalSpeaker? = null
+    /** It takes over once this sentence is said. */
+    private var naturalNext = false
+    /** It couldn't be used this time (it failed, or was too slow for the speed). */
+    private var naturalOff = false
     private val script by lazy {
         ListenScript({ b ->
             val c = book.chunkOf(b)
@@ -92,6 +112,8 @@ class Listener(
     private var nextN = 0
     /** Goes up with every new start: what the voice still says about an earlier one is ignored. */
     private var run = 0
+    /** The queue is with Phylla's voice, not only shown (what's picked while paused isn't sent until it plays). */
+    private var sent = false
     /** No more text after the queue. */
     private var ended = false
     private var filling: Job? = null
@@ -116,16 +138,75 @@ class Listener(
 
     fun pickVoice(v: Voice) {
         prefs.edit().putString(voiceKey(), v.name).apply()
+        Voices.setWanted(locale().language, false)
+        dropNatural()
         tts?.voice = v
         voice = v.name
         again()
+    }
+
+    /** Phylla's own voice can be picked for this book. */
+    val naturalOffered get() = Voices.offered(locale().language)
+
+    /** Used at once when it's here, fetched first when it isn't. */
+    fun pickNatural() {
+        Voices.setWanted(locale().language, true)
+        naturalOff = false
+        if (Voices.ready) takeUpNatural() else Voices.fetch(byHand = true)
+    }
+
+    fun deleteNatural() {
+        val was = natural
+        naturalOff = true
+        dropNatural()
+        Voices.delete()
+        if (was) phoneVoice()
+    }
+
+    private fun naturalUsable() = !naturalOff && naturalOffered && Voices.wanted(locale().language) && Voices.ready
+
+    private fun takeUpNatural() {
+        if (natural || playing == null || !naturalUsable()) return
+        useNatural()
+        again()
+    }
+
+    /** It has come while a phone's voice was speaking: from the next sentence on. */
+    private fun naturalCame() {
+        if (playing == true) naturalNext = true else takeUpNatural()
+    }
+
+    private fun useNatural() {
+        silence()
+        speaker = NaturalSpeaker(Voices.dir, voiceLang(locale().language) ?: return, speed, spoken)
+        natural = true
+    }
+
+    private fun dropNatural() {
+        if (!natural) return
+        silence()
+        speaker?.close()
+        speaker = null
+        natural = false
+        waiting = false
+    }
+
+    /** From Phylla's voice to the phone's, from the word being said. */
+    private fun phoneVoice() {
+        dropNatural()
+        val t = tts
+        if (t != null && ready && setUp(t)) return again()
+        val had = playing != null
+        stop()
+        if (had) start()
     }
 
     fun pickSpeed(s: Float) {
         prefs.edit().putFloat(SPEED, s).apply()
         speed = s
         tts?.setSpeechRate(s)
-        again()
+        val n = speaker
+        if (n != null) n.setSpeed(s) else again()
     }
 
     /** From the word being said, with the new voice or speed. */
@@ -159,9 +240,22 @@ class Listener(
 
     fun start() {
         if (playing != null || closed) return
+        Voices.onReady = { if (!closed) naturalCame() }
+        if (naturalUsable()) {
+            useNatural()
+            go()
+            // The phone's voices, for the menu.
+            if (tts == null) openTts()
+            return
+        }
+        phoneStarts = true
+        if (!naturalOff && naturalOffered && Voices.wanted(locale().language)) Voices.fetchIfFree()
         val t = tts
         if (t != null && ready) return go(t)
-        if (t != null) return
+        if (t == null) openTts()
+    }
+
+    private fun openTts() {
         tts = TextToSpeech(context) { status ->
             main.post {
                 val made = tts
@@ -169,18 +263,27 @@ class Listener(
                 if (status != TextToSpeech.SUCCESS) {
                     made.shutdown()
                     tts = null
+                    if (!phoneStarts) return@post
                     return@post Alerts.alert("Couldn’t start listening", "This phone has no text-to-speech engine, or it didn’t start. Check the phone’s text-to-speech settings.")
                 }
                 ready = true
                 made.setOnUtteranceProgressListener(progress)
-                go(made)
+                if (phoneStarts && playing == null) go(made)
             }
         }
     }
 
     private fun go(t: TextToSpeech) {
         if (!setUp(t)) return noVoice()
-        if (!focus()) return Alerts.alert("Couldn’t start listening", "Another app is using the sound. Try again in a moment.")
+        go()
+    }
+
+    private fun go() {
+        phoneStarts = false
+        if (!focus()) {
+            dropNatural()
+            return Alerts.alert("Couldn’t start listening", "Another app is using the sound. Try again in a moment.")
+        }
         startedInStory = place.storyEndsAt?.let { place.pos.b < it } ?: true
         ContextCompat.registerReceiver(context, unplugged, IntentFilter(AudioManager.ACTION_AUDIO_BECOMING_NOISY), ContextCompat.RECEIVER_NOT_EXPORTED)
         ListenService.listener = this
@@ -197,12 +300,20 @@ class Listener(
         if (playing != true) return
         count()
         playing = false
-        silence()
+        // The phone's voices can't stop in the middle of a sentence.
+        speaker?.pause() ?: silence()
         ListenService.refresh()
     }
 
     fun resume() {
         if (playing != false || !focus()) return
+        val n = speaker
+        if (n != null && queue.isNotEmpty() && sent) {
+            playing = true
+            n.resume()
+            fill()
+            return ListenService.refresh()
+        }
         begin(word ?: place.pos, true)
     }
 
@@ -225,8 +336,12 @@ class Listener(
         playing = null
         current = null
         word = null
-        main.removeCallbacks(moved)
+        stay()
         silence()
+        dropNatural()
+        Voices.onReady = null
+        naturalNext = false
+        phoneStarts = false
         audio.abandonAudioFocusRequest(focusRequest)
         runCatching { context.unregisterReceiver(unplugged) }
         if (ListenService.listener === this) ListenService.end(context)
@@ -246,25 +361,29 @@ class Listener(
         filling?.cancel()
         filling = null
         queue.clear()
+        sent = false
+        speaker?.clear()
         tts?.stop()
     }
 
     private fun begin(p: Position, play: Boolean) {
         count()
         silence()
+        stay()
         ended = false
         word = p
         playing = play
+        if (play) speaker?.resume()
         fill(p)
         ListenService.refresh()
     }
 
-    /** Two pieces are always waiting, so there's no gap between sentences. */
+    /** A few pieces are always waiting, so there's no gap between sentences; more of them when they take time to make. */
     private fun fill(from: Position? = null) {
         if (filling?.isActive == true) return
         val r = run
         filling = scope.launch {
-            while (queue.size < 3 && !ended) {
+            while (queue.size < (if (natural) 6 else 3) && !ended) {
                 val last = queue.lastOrNull()?.piece
                 val next = withContext(Dispatchers.IO) { if (last != null) script.after(last) else from?.let(script::from) }
                 if (r != run) return@launch
@@ -273,6 +392,8 @@ class Listener(
                     ended = true
                     break
                 }
+                // Paused meanwhile: it goes on from here when it plays again.
+                if (playing != true && queue.isNotEmpty()) return@launch
                 val q = Queued(next, nextN++)
                 queue += q
                 if (queue.size == 1) {
@@ -280,6 +401,11 @@ class Listener(
                     follow(Position(next.b, next.s))
                 }
                 if (playing != true) return@launch
+                speaker?.let {
+                    sent = true
+                    it.say(q.n, next.text, if (last == null) 0.0 else voicePause(newParagraph = last.b != next.b))
+                    continue
+                }
                 if (last != null && last.b != next.b) tts?.playSilentUtterance(250, TextToSpeech.QUEUE_ADD, null)
                 tts?.speak(next.text, TextToSpeech.QUEUE_ADD, null, "$r.${q.n}")
             }
@@ -293,6 +419,61 @@ class Listener(
         if (whole) place.markFinished()
     }
 
+    private val spoken = object : SpeakerEvents {
+        private fun on(n: Int, act: (Queued) -> Unit) {
+            while (queue.isNotEmpty() && queue.first().n < n) queue.removeFirst()
+            queue.firstOrNull()?.takeIf { it.n == n }?.let(act)
+        }
+
+        override fun began(n: Int) = on(n, ::began)
+
+        override fun said(n: Int, at: Int) = on(n) { said(Position(it.piece.b, it.piece.s + at)) }
+
+        override fun ended(n: Int) = on(n, ::ended)
+
+        override fun waiting(on: Boolean) {
+            waiting = on
+        }
+
+        override fun pace(made: Double, took: Double) {
+            val pace = voicePace(made, took, speed.toDouble())
+            if (pace == VoicePace.FINE) return
+            if (pace == VoicePace.TOO_SLOW) Voices.tooSlow()
+            naturalOff = true
+            phoneVoice()
+            Alerts.alert(
+                "Back to the phone’s voice",
+                if (pace == VoicePace.TOO_SLOW) "This phone isn’t fast enough for $NATURAL_VOICE." else "This phone isn’t fast enough for $NATURAL_VOICE at ${speedLabel(speed)}. Pick a lower speed, then $NATURAL_VOICE again.",
+            )
+        }
+
+        override fun failed() {
+            naturalOff = true
+            phoneVoice()
+        }
+    }
+
+    private fun began(q: Queued) {
+        current = q.piece
+        if (saidSince == null) saidSince = SystemClock.elapsedRealtime()
+        said(Position(q.piece.b, q.piece.s))
+        fill()
+    }
+
+    private fun ended(q: Queued) {
+        count()
+        queue.removeFirst()
+        if (naturalNext) {
+            naturalNext = false
+            if (naturalUsable()) {
+                useNatural()
+                return begin(Position(q.piece.b, q.piece.e), true)
+            }
+        }
+        if (queue.isNotEmpty()) return
+        if (ended) finished() else fill(Position(q.piece.b, q.piece.e))
+    }
+
     private val progress = object : UtteranceProgressListener() {
         /** On the main thread, for a piece still in the queue: those before it are done. */
         private fun on(utterance: String?, act: (Queued) -> Unit) {
@@ -304,21 +485,11 @@ class Listener(
             }
         }
 
-        override fun onStart(id: String?) = on(id) { q ->
-            current = q.piece
-            if (saidSince == null) saidSince = SystemClock.elapsedRealtime()
-            said(Position(q.piece.b, q.piece.s))
-            fill()
-        }
+        override fun onStart(id: String?) = on(id, ::began)
 
         override fun onRangeStart(id: String?, start: Int, end: Int, frame: Int) = on(id) { q -> said(Position(q.piece.b, q.piece.s + start)) }
 
-        override fun onDone(id: String?) = on(id) { q ->
-            count()
-            queue.removeFirst()
-            if (queue.isNotEmpty()) return@on
-            if (ended) finished() else fill(Position(q.piece.b, q.piece.e))
-        }
+        override fun onDone(id: String?) = on(id, ::ended)
 
         @Deprecated("Deprecated in Java")
         override fun onError(id: String?) = failed(id)
@@ -358,27 +529,48 @@ class Listener(
             asked = null
             return
         }
+        // The person just went elsewhere: `moved` decides who follows whom.
+        if (theirs) return
         val now = SystemClock.elapsedRealtime()
         val a = asked
         if (a != null && a.first == place.pos && now - a.second < 1500) return
         // Just past the page: it turns. Anywhere else (or a turn that didn't come): straight there.
-        val next = pageMode && a == null && place.end?.let { if (it.b == p.b) p.o - it.o < 400 else p.b == it.b + 1 } == true
+        val next = pageMode && a == null && justPast(p)
         asked = place.pos to now
-        if (next) onTurn() else place.goTo(p, remember = false, quiet = true)
+        if (next) onTurn() else if (pageMode || !onSlide(p)) place.goTo(p, remember = false, quiet = true)
     }
 
+    private fun justPast(p: Position) = place.end?.let { if (it.b == p.b) p.o - it.o in 0 until 400 else p.b == it.b + 1 } == true
+
+    /** The person moved the page off the word being said, a moment ago. */
+    private var theirs = false
+
     private val moved = Runnable {
+        theirs = false
         val w = word ?: return@Runnable
         val p = playing ?: return@Runnable
-        if (!visible(w)) begin(place.pos, p)
+        if (visible(w)) return@Runnable
+        // Scrolled only a little back: the page goes on with the voice, not the voice back a screen.
+        if (!pageMode && justPast(w)) follow(w) else begin(place.pos, p)
     }
 
     /** The page shows another place. Not one asked for here: the person went there, and the voice follows. */
     fun pageMoved() {
         val w = word ?: return
         if (playing == null || !active) return
+        stay()
+        if (visible(w)) {
+            asked = null
+        } else if (asked == null) {
+            theirs = true
+            // Scrolling tells its place twice a second: only once it has come to rest.
+            main.postDelayed(moved, if (pageMode) 500 else 900)
+        }
+    }
+
+    private fun stay() {
+        theirs = false
         main.removeCallbacks(moved)
-        if (visible(w)) asked = null else if (asked == null) main.postDelayed(moved, 500)
     }
 
     fun setActive(on: Boolean) {
@@ -389,7 +581,7 @@ class Listener(
         }
         active = on
         asked = null
-        main.removeCallbacks(moved)
+        stay()
         if (on && playing != null) word?.let(::follow)
     }
 

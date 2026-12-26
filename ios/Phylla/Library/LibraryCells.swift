@@ -15,7 +15,7 @@ private func readText(_ b: BookEntry) -> String {
 @MainActor private func preparing(_ b: BookEntry) -> Int { Int(jsRound((AppModel.shared.live[b.id]?.progress ?? 0) * 100)) }
 
 /// "Preparing 40%" while converting (live), or the failure.
-@MainActor private func statusText(_ b: BookEntry) -> String? {
+@MainActor func statusText(_ b: BookEntry) -> String? {
     switch b.status {
     case .processing: "Preparing \(preparing(b))%"
     case .error: "Failed to open"
@@ -79,11 +79,11 @@ struct ProgressLine: View {
         GeometryReader { g in
             ZStack(alignment: .leading) {
                 track
-                color.frame(width: g.size.width * CGFloat(min(1, max(0, jsRound(value * 100) / 100))))
+                color.clipShape(Capsule()).frame(width: g.size.width * CGFloat(min(1, max(0, jsRound(value * 100) / 100))))
             }
         }
         .frame(height: height)
-        .clipShape(RoundedRectangle(cornerRadius: 2))
+        .clipShape(Capsule())
     }
 }
 
@@ -99,12 +99,12 @@ struct ListRow: View {
             HStack(spacing: 14) {
                 CoverView(book: book, width: 50)
                 VStack(alignment: .leading, spacing: 2) {
-                    Text(book.title).font(.app(18, .semibold)).foregroundStyle(c.text).lineLimit(2)
+                    Text(book.title).font(.app(17, .semibold)).foregroundStyle(c.text).lineLimit(2)
                         .multilineTextAlignment(.leading)
                     if !book.author.isEmpty {
-                        Text(book.author).font(.app(16)).foregroundStyle(c.secondary).lineLimit(1)
+                        Text(book.author).font(.app(15)).foregroundStyle(c.secondary).lineLimit(1)
                     }
-                    Text([status ?? readText(book), "\(format) \(size)"].joined(separator: ", ")).font(.app(14))
+                    Text([status ?? readText(book), "\(format) \(size)"].joined(separator: ", ")).font(.app(13))
                         .foregroundStyle(status != nil && book.status == .error ? c.danger : c.secondary)
                         .padding(.top, 4)
                 }
@@ -137,6 +137,28 @@ struct RowPress: ButtonStyle {
     }
 }
 
+/// Over a book that isn't ready: how far it is being prepared, or that it failed.
+private struct Badge: View {
+    let book: BookEntry
+    let c: AppColors
+
+    var body: some View {
+        Group {
+            if book.status == .error {
+                Image(systemName: "exclamationmark").font(.system(size: 14, weight: .bold)).foregroundStyle(c.dangerText)
+            } else {
+                Text("\(preparing(book))%").font(.app(12, .bold)).foregroundStyle(c.bg)
+            }
+        }
+        .frame(width: 38, height: 26)
+        .background(book.status == .error ? c.danger : c.text, in: Capsule())
+    }
+}
+
+@MainActor private func openPage(_ b: BookEntry) {
+    if b.status == .error { LibraryActions.open(b) } else { Router.shared.pushOnce(.book(b.id)) }
+}
+
 /// A book standing with the others, spine out: a tap opens its page.
 struct BookSpine: View {
     let book: BookEntry
@@ -145,24 +167,10 @@ struct BookSpine: View {
     var body: some View {
         let status = statusText(book)
         let width = max(ShelfFacts.shared.width(book), status == nil ? 0 : 44)
-        Button {
-            if book.status == .error { LibraryActions.open(book) } else { Router.shared.pushOnce(.book(book.id)) }
-        } label: {
+        Button { openPage(book) } label: {
             Spine(title: book.title, width: width, height: spineHeight(book.id), color: ShelfFacts.shared.color(book))
                 .opacity(status == nil ? 1 : 0.55)
-                .overlay {
-                    if status != nil {
-                        Group {
-                            if book.status == .error {
-                                Image(systemName: "exclamationmark").font(.system(size: 14, weight: .bold)).foregroundStyle(c.dangerText)
-                            } else {
-                                Text("\(preparing(book))%").font(.app(12, .bold)).foregroundStyle(c.bg)
-                            }
-                        }
-                        .frame(width: 38, height: 26)
-                        .background(book.status == .error ? c.danger : c.text, in: Capsule())
-                    }
-                }
+                .overlay { if status != nil { Badge(book: book, c: c) } }
         }
         .buttonStyle(CardPress())
         .contextMenu { BookMenu(book: book) }
@@ -172,25 +180,26 @@ struct BookSpine: View {
     }
 }
 
-/// A book being read, cover out: a tap reads on.
+/// A book cover out.
 struct BookFacing: View {
     let book: BookEntry
-    let first: Bool
+    var width = COVER_SMALL
+    /// With how far it's been read, and a tap reads on; otherwise it opens the book's page.
+    var reading = false
+    var first = false
     let c: AppColors
 
     var body: some View {
         let status = statusText(book)
-        Button { LibraryActions.open(book) } label: {
-            CoverView(book: book, width: first ? COVER_BIG : COVER_SMALL)
-                .ribbon(book.percent ?? 0, c, first: first)
-                .overlay(alignment: .top) {
-                    if let status {
-                        Text(status).font(.app(13, .semibold)).foregroundStyle(book.status == .error ? c.dangerText : c.bg)
-                            .padding(.horizontal, 10).frame(minHeight: 26)
-                            .background(book.status == .error ? c.danger : c.text, in: Capsule())
-                            .padding(.top, 10)
-                    }
+        Button { if reading { LibraryActions.open(book) } else { openPage(book) } } label: {
+            Group {
+                if reading {
+                    cover(status).ribbon(book.percent ?? 0, c, first: first)
+                } else {
+                    cover(status)
                 }
+            }
+            .overlay { if status != nil { Badge(book: book, c: c) } }
         }
         .buttonStyle(CardPress())
         .contextMenu { BookMenu(book: book) }
@@ -198,6 +207,8 @@ struct BookFacing: View {
         .accessibilityLabel(bookLabel(book, status))
         .accessibilityAddTraits(.isButton)
     }
+
+    private func cover(_ status: String?) -> some View { CoverView(book: book, width: width).opacity(status == nil ? 1 : 0.55) }
 }
 
 /// Which books the list shows: all of them, being read, not started, finished, or a shelf's.
@@ -219,7 +230,7 @@ struct FilterChips: View {
                 Button { LibraryActions.newCollection() } label: {
                     Image(systemName: "plus").font(.system(size: 15, weight: .semibold)).foregroundStyle(c.text)
                         .frame(width: 46, height: 40)
-                        .overlay(Capsule().strokeBorder(c.text, lineWidth: 2))
+                        .overlay(Capsule().strokeBorder(c.text, lineWidth: 1))
                         .frame(height: 44)
                 }
                 .accessibilityLabel("New shelf")

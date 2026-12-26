@@ -494,6 +494,13 @@ private struct ChunkError: LocalizedError {
         }
     }
 
+    /// Scroll mode: the page slides along to `p`, if its text is there.
+    func slideTo(_ p: Position) -> Bool {
+        guard ready, sent != nil, shown.contains(book.chunkOf(p.b)) else { return false }
+        send(.go(.at(toPage(p), top: nil)))
+        return true
+    }
+
     /// The book grew (still converting) or finished.
     private func bookChanged() {
         send(.bounds(count: book.chunkCount, complete: book.complete))

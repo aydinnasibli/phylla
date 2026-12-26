@@ -29,3 +29,6 @@ android/.idea/
 
 # Temporary working copies used while developing
 .claude/worktrees/
+
+# ONNX Runtime for the iPhone app (ios/fetch-onnxruntime.sh)
+ios/Frameworks/

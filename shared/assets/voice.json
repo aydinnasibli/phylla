@@ -1,0 +1,14 @@
+{
+  "id": "man1-1",
+  "url": "https://github.com/aydinnasibli/phylla/releases/download/voice-man1-1/",
+  "files": [
+    {"name": "LICENSE", "size": 15007, "sha256": "0d944a9110fed9a9602d60e0423a272903e7bd21ab060490774efc77c2275e9f"},
+    {"name": "NOTICE.txt", "size": 490, "sha256": "24716c7d1f82d7565c95eed86cf543993cfa600fb1fcd2522add83e46fa51576"},
+    {"name": "M1.json", "size": 291748, "sha256": "e35604687f5d23694b8e91593a93eec0e4eca6c0b02bb8ed69139ab2ea6b0a5b"},
+    {"name": "unicode_indexer.json", "size": 277676, "sha256": "9bf7346e43883a81f8645c81224f786d43c5b57f3641f6e7671a7d6c493cb24f"},
+    {"name": "duration_predictor.onnx", "size": 1991682, "sha256": "46666c379cfc53bc2e57e1c75caea92beb5b2a69af175fccfa798f982fd22c94"},
+    {"name": "text_encoder.onnx", "size": 18504189, "sha256": "8a7567bd1a07e2f03a0689d7249f21ba12f1c5e0a3e4031c34e1a99671728461"},
+    {"name": "vocoder.onnx", "size": 50808427, "sha256": "f2112a1591a18c4659a33f63caa485ec60ed38887e745e4695f123449c8b5b3f"},
+    {"name": "vector_estimator.onnx", "size": 128723180, "sha256": "468075b6666d28942699568bc21ad2c430fd1f4b5eb7a79a9f01625c7e1e5205"}
+  ]
+}

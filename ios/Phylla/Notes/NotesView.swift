@@ -72,11 +72,11 @@ struct NotesView: View {
                     searching = false
                 }
             } else if only == nil {
-                ScreenHead(title: "Notes", c: c) {
+                ScreenHead(title: "Notes", plainEnd: true, c: c) {
                     if any {
-                        RoundButton(icon: "magnifyingglass", label: "Search", c: c) { searching = true }
+                        PlainButton(icon: "magnifyingglass", label: "Search", c: c) { searching = true }
                         if sections.contains(where: { !$0.highlights.isEmpty }) {
-                            RoundButton(icon: "square.and.arrow.up", label: "Export highlights", c: c) { export("Highlights.md", sections) }
+                            PlainButton(icon: "square.and.arrow.up", label: "Export highlights", c: c) { export("Highlights.md", sections) }
                         }
                     }
                 }
@@ -126,7 +126,7 @@ struct NotesView: View {
                 ("No bookmarks yet", "Open the menu while reading and tap Bookmark to keep a page.")
             }
         return VStack(spacing: 8) {
-            Text(title).font(.app(24, .bold)).foregroundStyle(c.text)
+            Text(title).font(.app(22, .bold)).foregroundStyle(c.text)
             Text(text).font(.app(17)).foregroundStyle(c.secondary).multilineTextAlignment(.center)
         }
         .frame(maxWidth: .infinity)

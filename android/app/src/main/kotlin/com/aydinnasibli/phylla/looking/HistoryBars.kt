@@ -37,8 +37,8 @@ import java.util.Locale
 import kotlin.math.min
 import kotlin.math.roundToInt
 
-/** `label` goes under the board (empty: none). */
-data class Bar(val label: String, val ms: Double)
+/** `label` goes under the board (empty: none). `now`: today, or this month. */
+data class Bar(val label: String, val ms: Double, val now: Boolean = false)
 
 private val COLORS = listOf(0xF0AFC0, 0x2F6B4F, 0xC4371F, 0xEDBE52, 0x0E7C86, 0x1B4F8F, 0xD9632A)
 
@@ -72,7 +72,7 @@ fun Bars(bars: List<Bar>, c: AppColors, modifier: Modifier = Modifier, height: D
         Row(Modifier.fillMaxWidth().padding(start = side, end = side, top = 8.dp), horizontalArrangement = gap) {
             for (b in bars) {
                 Box(Modifier.weight(1f), contentAlignment = Alignment.Center) {
-                    Text(b.label, color = c.secondary, fontSize = 15.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, softWrap = false, modifier = Modifier.wrapContentWidth(unbounded = true))
+                    Text(b.label, color = if (b.now) c.text else c.secondary, fontSize = 15.sp, fontWeight = if (b.now) FontWeight.Bold else FontWeight.Medium, maxLines = 1, softWrap = false, modifier = Modifier.wrapContentWidth(unbounded = true))
                 }
             }
         }
@@ -86,7 +86,7 @@ fun Tiles(tiles: List<Pair<String, String>>, c: AppColors, modifier: Modifier = 
         for ((label, value) in tiles) {
             Column(Modifier.weight(1f).heightIn(min = 92.dp).background(c.card, RoundedCornerShape(16.dp)).padding(14.dp).semantics(mergeDescendants = true) {}) {
                 Text(value, color = c.text, fontSize = 22.sp, fontWeight = FontWeight.Bold)
-                Text(label, color = c.secondary, fontSize = 14.sp, modifier = Modifier.padding(top = 4.dp))
+                Text(label, color = c.secondary, fontSize = 13.sp, modifier = Modifier.padding(top = 4.dp))
             }
         }
     }

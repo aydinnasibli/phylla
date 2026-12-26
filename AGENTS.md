@@ -7,6 +7,7 @@ Phylla is two native mobile apps in one repo: Swift/SwiftUI for iOS (`ios/`) and
 - `android/app/`: the Compose app. `android/core/`: a pure-JVM Kotlin module, the same logic as PhyllaCore.
 - `shared/reader-page/src/`: TypeScript source of the book page. `shared/assets/`: the built page, fonts and hyphenation patterns, bundled into both apps.
 - `server/`: the friends features' server, a Supabase project: SQL migrations and how to set it up. `shared/assets/server.json` holds its address and publishable key; left empty, the apps hide the friends features.
+- Listen mode's own voice ("Man 1", Supertonic 3 at half its size): `NaturalVoice` in both cores, `Voices`, `NaturalSpeaker` and the model in both apps' `reader`. The apps carry ONNX Runtime and fetch the voice's files once, from the address in `shared/assets/voice.json`; left empty, there are only the phone's voices. Keep ONNX Runtime at 1.28.0: later ones report usage to Microsoft.
 - `site/i/`: the page an invitation's link opens.
 
 The two cores mirror each other module by module. A behaviour change in one usually belongs in the other too. Keep the shared file formats identical on both: book chunks, library and settings JSON, and backups.
@@ -17,6 +18,7 @@ The two cores mirror each other module by module. A behaviour change in one usua
 cd android && ./gradlew :core:test :app:compileDebugKotlin :app:lintDebug   # Android checks
 cd android && ./gradlew :app:assembleRelease                                # release APK (minified)
 cd ios/PhyllaCore && swift test                                              # iOS core tests
+ios/fetch-onnxruntime.sh                                                     # once, before building the iOS app
 xcodebuild -project ios/Phylla.xcodeproj -scheme Phylla -destination 'generic/platform=iOS Simulator' build
 cd shared/reader-page && npm install && npm run typecheck && npm run build  # after changing the page
 ```

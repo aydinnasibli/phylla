@@ -60,6 +60,11 @@ sealed interface Route {
         override val path = "/year/$year"
     }
 
+    /** The account, backups and the app itself. */
+    data object Settings : Route {
+        override val path = "/settings"
+    }
+
     /** A friend's shelf. */
     data class Friend(val id: String) : Route {
         override val path = "/friend"

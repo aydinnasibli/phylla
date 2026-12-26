@@ -97,7 +97,7 @@ fun YearScreen(first: Int) {
                     }
                 }
             }
-            Text(if (r.ms > 0) yearTime(r.ms) else "No reading time yet", color = c.text, fontSize = if (r.ms > 0) 40.sp else 26.sp, lineHeight = 46.sp, fontWeight = FontWeight.Bold)
+            Text(if (r.ms > 0) yearTime(r.ms) else "No reading time yet", color = c.text, fontSize = if (r.ms > 0) 38.sp else 22.sp, lineHeight = 42.sp, fontWeight = FontWeight.Bold)
             if (r.ms > 0) {
                 Text("of reading on ${count(r.daysRead, "day", "days")}", color = c.secondary, fontSize = 17.sp)
                 Bars(
@@ -120,7 +120,7 @@ fun YearScreen(first: Int) {
                         Tap({ Nav.pushOnce(Route.Finished(b.id)) }, Modifier.width(84.dp), Feedback.CARD, label = b.title) {
                             Column {
                                 Cover(b, 84.dp)
-                                Text(b.title, color = c.text, fontSize = 14.sp, lineHeight = 17.sp, maxLines = 2, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 6.dp))
+                                Text(b.title, color = c.text, fontSize = 13.sp, lineHeight = 17.sp, maxLines = 2, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 6.dp))
                             }
                         }
                     }
@@ -138,7 +138,7 @@ fun YearScreen(first: Int) {
 @Composable
 private fun Line(label: String, value: String, c: AppColors) {
     Column(Modifier.padding(top = 10.dp).fillMaxWidth().background(c.card, RoundedCornerShape(16.dp)).padding(14.dp).semantics(mergeDescendants = true) {}) {
-        Text(label, color = c.secondary, fontSize = 14.sp)
-        Text(value, color = c.text, fontSize = 18.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(top = 4.dp))
+        Text(label, color = c.secondary, fontSize = 13.sp)
+        Text(value, color = c.text, fontSize = 17.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(top = 4.dp))
     }
 }

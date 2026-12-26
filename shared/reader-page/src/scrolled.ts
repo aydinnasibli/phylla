@@ -16,6 +16,12 @@ interface Section {
 /** Ask for the next chunk this many screens before reaching it. */
 const AHEAD = 2;
 
+/** The Listen bar lies over this much of the text above the bottom margin: a line under it isn't in view. */
+const BAR = 64;
+
+/** The page going along with the voice takes this long. */
+const SLIDE_MS = 450;
+
 export class Scrolled {
   private flow: HTMLElement;
   private end: HTMLElement;
@@ -33,7 +39,11 @@ export class Scrolled {
   private higher = 0;
   private reachedEnd = false;
   /** What was last told: the place reported changes paragraph by paragraph, and at most twice a second within one. */
-  private told = { b: -1, at: 0 };
+  private told = { b: -1, i: -1, at: 0 };
+  /** Tells the place where scrolling came to rest, when that was too soon after the last time. */
+  private later: ReturnType<typeof setTimeout> | null = null;
+  /** The page is moving by itself to `target`, `by` from where it was. */
+  private slide: { target: Target; by: number; at: number } | null = null;
   /**
    * The first block on screen, where it was and the scroll position then: kept
    * there when something above changes size. Taken again only when the page
@@ -78,6 +88,8 @@ export class Scrolled {
     window.removeEventListener('scroll', this.scrolled);
     this.resized.disconnect();
     this.autoSpeed = 0;
+    this.slide = null;
+    if (this.later) clearTimeout(this.later);
   }
 
   configure(setup: PageSetup, key: string, target: Target) {
@@ -133,8 +145,34 @@ export class Scrolled {
     this.updateEnd(true);
   }
 
+  /** The voice reads on (or back) out of view: the page goes along, and that's reading on. */
   go(target: Target) {
-    this.show(target);
+    const y = this.topFor(target);
+    if (y === null) return this.show(target);
+    const by = y - window.scrollY;
+    const near = Math.abs(by) <= window.innerHeight && !window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    this.slide = { target, by, at: near ? performance.now() : -Infinity };
+    this.slideStep(performance.now());
+  }
+
+  private slideStep = (now: number) => {
+    const s = this.slide;
+    if (!s || !this.flow.isConnected) return;
+    const left = Math.max(0, 1 - Math.max(0, now - s.at) / SLIDE_MS);
+    // Measured from where the target is now: chunks and pictures can come in above it meanwhile.
+    window.scrollTo(0, Math.round((this.topFor(s.target) ?? window.scrollY) - s.by * left ** 3));
+    if (left > 0) requestAnimationFrame(this.slideStep);
+    else this.endSlide();
+  };
+
+  private endSlide() {
+    this.slide = null;
+    this.placed = null;
+    this.told.at = 0;
+    this.onScroll();
+    this.placed = window.scrollY;
+    this.autoFrom = window.scrollY;
+    this.autoAt = performance.now();
   }
 
   /** Auto-scroll at `speed` points a second; 0 stops. */
@@ -176,6 +214,7 @@ export class Scrolled {
 
   /** The reader touched the page while it was scrolling by itself. */
   touched() {
+    if (this.slide) this.endSlide();
     if (this.autoSpeed > 0) send({ t: 'autoInterrupt' });
   }
 
@@ -243,7 +282,8 @@ export class Scrolled {
     drawMarks();
   }
 
-  private show(target: Target) {
+  /** How far down the page is scrolled with `target` at the top; null: it isn't here yet. */
+  private topFor(target: Target): number | null {
     let y: number | null = null;
     if ('at' in target) {
       const el = this.flow.querySelector<HTMLElement>(`[data-b="${target.at.b}"]`);
@@ -257,12 +297,20 @@ export class Scrolled {
       const s = this.sections.find((x) => x.c === target.chunk);
       if (s) y = 'page' in target || target.edge === 'first' ? s.el.getBoundingClientRect().top + window.scrollY : s.el.getBoundingClientRect().bottom + window.scrollY - window.innerHeight;
     }
+    if (y === null) return null;
+    const most = document.documentElement.scrollHeight - window.innerHeight;
+    return Math.max(0, Math.min(y - this.setup.frame.top, most));
+  }
+
+  private show(target: Target) {
+    this.slide = null;
+    const y = this.topFor(target);
     if (y === null) {
       this.waiting = target;
       return;
     }
     this.waiting = null;
-    window.scrollTo(0, Math.max(0, y - this.setup.frame.top));
+    window.scrollTo(0, y);
     this.placed = window.scrollY;
     this.autoFrom = window.scrollY;
     this.autoAt = performance.now();
@@ -274,19 +322,30 @@ export class Scrolled {
   /** Something changed size: the text on screen stays where it was. */
   private keepHeld() {
     const h = this.held;
-    if (!h || !h.el.isConnected) return;
+    if (this.slide || !h || !h.el.isConnected) return;
     const moved = h.el.getBoundingClientRect().top - h.top;
     if (Math.abs(moved) > 0.5) this.shift(moved);
     h.y = window.scrollY;
   }
 
+  /** The first text at the top of the screen. */
+  private firstShown(): DrawnPoint | null {
+    return this.firstBelow(this.setup.frame.top + 0.5);
+  }
+
+  /** The first text not in view any more at the bottom; null at the end of the book. */
+  private nextShown(): DrawnPoint | null {
+    const h = window.innerHeight;
+    if (this.atBookEnd() && window.scrollY + h >= document.documentElement.scrollHeight - 2) return null;
+    return this.firstBelow(h - this.setup.frame.bottom - BAR);
+  }
+
   /**
-   * The first text at the top of the screen: the first character of the line
+   * The first text reaching below `top`: the first character of the line
    * there, or below it where the top falls between paragraphs. (Where it's
    * asked for a point, the browser can give the end of the paragraph above.)
    */
-  private firstShown(): DrawnPoint | null {
-    const top = this.setup.frame.top + 0.5;
+  private firstBelow(top: number): DrawnPoint | null {
     const blocks = blocksIn(this.flow);
     // The first block reaching below the top: blocks run down the page.
     let lo = 0;
@@ -324,7 +383,7 @@ export class Scrolled {
 
   private onScroll(jumped = false) {
     // (A view left behind by a change of mode hears the window's scrolling too.)
-    if (!this.setup || !this.flow.isConnected) return;
+    if (!this.setup || !this.flow.isConnected || this.slide) return;
     // Text that moved under a still page (a picture above loaded) is put back first.
     if (this.held && Math.abs(window.scrollY - this.held.y) <= 0.5) this.keepHeld();
     const first = this.firstShown();
@@ -336,8 +395,13 @@ export class Scrolled {
     const read = !jumped && (this.placed === null || Math.abs(window.scrollY - this.placed) > 2);
     if (read) this.placed = null;
     if (first && (jumped || first.b !== this.told.b || now - this.told.at > 500)) {
-      this.told = { b: first.b, at: now };
-      send({ t: 'shown', first, next: null, chunk, turned: read, key: this.key, lastPage: false });
+      this.told = { b: first.b, i: first.i, at: now };
+      send({ t: 'shown', first, next: this.nextShown(), chunk, turned: read, key: this.key, lastPage: false });
+    } else if (first && first.i !== this.told.i) {
+      this.later ??= setTimeout(() => {
+        this.later = null;
+        this.onScroll();
+      }, 500);
     }
     // Ask for chunks before they're needed.
     const h = window.innerHeight;

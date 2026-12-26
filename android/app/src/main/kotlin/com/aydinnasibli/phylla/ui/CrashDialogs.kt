@@ -1,5 +1,5 @@
 // The crash log as people see it: a note after the app was closed by an
-// error, and the log itself (You → Crash log). Native alerts.
+// error, and the log itself (You → Settings → Crash log). Native alerts.
 package com.aydinnasibli.phylla.ui
 
 import android.content.Context
@@ -20,7 +20,7 @@ fun noteLastCrash(context: Context) {
     val c = PhyllaApp.get().lib.crashLog.takeUnseenFatal() ?: return
     Alerts.alert(
         "The app closed because of an error",
-        "${c.message}\n\nIt’s kept in the crash log (in the You tab).",
+        "${c.message}\n\nIt’s kept in the crash log (in the You tab, under Settings).",
         listOf(AlertButton("Share report") { share(context) }, AlertButton("OK", ButtonStyle.CANCEL)),
     )
 }

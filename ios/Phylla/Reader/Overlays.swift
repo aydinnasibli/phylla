@@ -214,32 +214,42 @@ struct ListenBar: View {
     let t: ThemeColors
     let bottom: Double
     let listener: Listener
+    /// Only a wait long enough to wonder about is told.
+    @State private var slow = false
+
+    private var note: String? {
+        if let p = Voices.shared.progress { return "Getting a more natural voice, \(Int(p * 100))%" }
+        return slow ? "One moment…" : nil
+    }
 
     var body: some View {
         let playing = listener.playing == true
         VStack {
             Spacer(minLength: 0)
-            HStack(spacing: 0) {
-                btn("backward.fill", "Previous sentence") { listener.skip(-1) }
-                btn(playing ? "pause.fill" : "play.fill", playing ? "Pause" : "Resume", 22) { listener.toggle() }
-                btn("forward.fill", "Next sentence") { listener.skip(1) }
-                Menu {
-                    Picker("Speed", selection: Binding(get: { listener.speed }, set: { listener.setSpeed($0) })) {
-                        ForEach(LISTEN_SPEEDS, id: \.self) { Text(speedLabel($0)).tag($0) }
+            VStack(spacing: 0) {
+                HStack(spacing: 0) {
+                    btn("backward.fill", "Previous sentence") { listener.skip(-1) }
+                    btn(playing ? "pause.fill" : "play.fill", playing ? "Pause" : "Resume", 22) { listener.toggle() }
+                    btn("forward.fill", "Next sentence") { listener.skip(1) }
+                    Menu {
+                        Picker("Speed", selection: Binding(get: { listener.speed }, set: { listener.setSpeed($0) })) {
+                            ForEach(LISTEN_SPEEDS, id: \.self) { Text(speedLabel($0)).tag($0) }
+                        }
+                    } label: {
+                        Text(speedLabel(listener.speed)).font(.app(14, .semibold)).foregroundStyle(t.text).frame(minWidth: 52, minHeight: 44)
                     }
-                } label: {
-                    Text(speedLabel(listener.speed)).font(.app(14, .semibold)).foregroundStyle(t.text).frame(minWidth: 52, minHeight: 44)
-                }
-                .accessibilityLabel("Speed, \(speedLabel(listener.speed))")
-                Menu {
-                    Picker("Voice", selection: Binding(get: { listener.voiceId ?? "" }, set: { id in listener.voices.first { $0.identifier == id }.map(listener.setVoice) })) {
-                        ForEach(listener.voices, id: \.identifier) { v in Text(voiceName(v)).tag(v.identifier) }
+                    .accessibilityLabel("Speed, \(speedLabel(listener.speed))")
+                    Menu {
+                        voices
+                    } label: {
+                        Image(systemName: "person.wave.2").font(.system(size: 17, weight: .semibold)).foregroundStyle(t.text).frame(width: 44, height: 44)
                     }
-                } label: {
-                    Image(systemName: "person.wave.2").font(.system(size: 17, weight: .semibold)).foregroundStyle(t.text).frame(width: 44, height: 44)
+                    .accessibilityLabel("Voice")
+                    btn("xmark", "Stop listening") { listener.stop() }
                 }
-                .accessibilityLabel("Voice")
-                btn("xmark", "Stop listening") { listener.stop() }
+                if let note {
+                    Text(note).font(.app(13)).monospacedDigit().foregroundStyle(t.muted).padding(.horizontal, 8).padding(.bottom, 9)
+                }
             }
             .padding(.horizontal, 10)
             .background(t.chrome, in: RoundedRectangle(cornerRadius: 26))
@@ -248,6 +258,36 @@ struct ListenBar: View {
             .padding(.bottom, bottom)
         }
         .frame(maxWidth: .infinity)
+        .task(id: listener.waiting && playing) {
+            slow = false
+            guard listener.waiting, playing, (try? await Task.sleep(for: .seconds(0.9))) != nil else { return }
+            slow = true
+        }
+    }
+
+    /// Phylla's own voice first, then the phone's.
+    @ViewBuilder private var voices: some View {
+        let own = Voices.shared
+        let picked = Binding(
+            get: { listener.natural ? NATURAL_VOICE : listener.voiceId ?? "" },
+            set: { id in if id == NATURAL_VOICE { listener.setNatural() } else { listener.voices.first { $0.identifier == id }.map(listener.setVoice) } })
+        if listener.naturalOffered {
+            if own.ready {
+                Picker("Voice", selection: picked) { Text("\(NATURAL_VOICE), natural").tag(NATURAL_VOICE) }
+                Button("Delete \(NATURAL_VOICE) (\(own.size))", systemImage: "trash", role: .destructive) {
+                    Alerts.alert(
+                        "Delete \(NATURAL_VOICE)?", "Listening goes on with the phone’s voice. You can get \(NATURAL_VOICE) again from this menu.",
+                        [AlertButton("Cancel", .cancel), AlertButton("Delete", .destructive) { listener.deleteNatural() }])
+                }
+            } else if own.progress != nil {
+                Button("Stop getting \(NATURAL_VOICE)", systemImage: "xmark") { own.stopFetching() }
+            } else {
+                Button("Get \(NATURAL_VOICE), a more natural voice (\(own.size))", systemImage: "arrow.down.circle") { listener.setNatural() }
+            }
+        }
+        Picker("The phone’s voices", selection: picked) {
+            ForEach(listener.voices, id: \.identifier) { v in Text(voiceName(v)).tag(v.identifier) }
+        }
     }
 
     private func voiceName(_ v: AVSpeechSynthesisVoice) -> String {

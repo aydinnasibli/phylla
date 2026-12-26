@@ -263,6 +263,9 @@ private struct ReaderView: View {
         }.value
     }
 
+    /// Where the next page starts. (Scroll mode has no pages: there it only tells the voice what's in view.)
+    private var pageEnd: Position? { model.settings.mode == .page ? place.end : nil }
+
     // MARK: - the reader
 
     @ViewBuilder
@@ -271,7 +274,7 @@ private struct ReaderView: View {
         let auto = session.auto
         let tool = session.tool
         let pos = place.pos
-        let end = place.end
+        let end = pageEnd
         let running = auto.running
         let listener = session.listener
         let listening = listener.playing != nil
@@ -476,6 +479,7 @@ private struct ReaderView: View {
         let listener = session.listener
         listener.lang = lang
         listener.pageMode = settings.mode == .page
+        listener.onSlide = { [weak ctl = session.ctl] in ctl?.slideTo($0) == true }
         // The voice's pace isn't the reader's speed either.
         place.autoRunning = { auto.running == true || listener.playing == true }
         tool.feedback = { Haptics.light() }
@@ -594,7 +598,7 @@ private struct ReaderView: View {
 
     @ViewBuilder private func chips(_ t: ThemeColors, _ area: Area, _ info: ReaderInfo, _ running: Bool?, _ placed: [PlacedNote], _ readings: [Reading]) -> some View {
         let friends = Friends.shared
-        let here = together.here(placed, place.pos, place.end)
+        let here = together.here(placed, place.pos, pageEnd)
         let news = readings.flatMap { r in friends.newIn(r.id).map { (r.id, $0) } }
         let free = !chrome && !highlighting && sel == nil && sheet == nil && !togetherOpen && thread == nil && card == nil && running == nil && session.listener.playing == nil
         if place.endChip && !chrome && !highlighting && sel == nil && sheet == nil {
@@ -692,7 +696,7 @@ private struct ReaderView: View {
     @ViewBuilder
     private func sheetContent(_ p: Presented, _ settings: ReaderSettings, _ t: ThemeColors, _ lang: String?, _ info: ReaderInfo, _ ann: Annotations, _ fractions: [String: Double], _ placed: [PlacedNote]) -> some View {
         let c = colorsOf(t)
-        let placeAt = { (at: Position, f: Double) in info.pageOf.map { "page \($0(at, f, place.end))" } ?? "\(fixed1(f * 100))%" }
+        let placeAt = { (at: Position, f: Double) in info.pageOf.map { "page \($0(at, f, pageEnd))" } ?? "\(fixed1(f * 100))%" }
         Group {
             switch p {
             case .nav:

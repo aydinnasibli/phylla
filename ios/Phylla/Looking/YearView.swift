@@ -28,10 +28,10 @@ struct YearView: View {
                     }
                     .padding(.bottom, 12)
                 }
-                Text(r.ms > 0 ? yearTime(r.ms) : "No reading time yet").font(.app(40, .bold)).foregroundStyle(c.text).minimumScaleFactor(0.6)
+                Text(r.ms > 0 ? yearTime(r.ms) : "No reading time yet").font(.app(38, .bold)).foregroundStyle(c.text).minimumScaleFactor(0.6)
                 if r.ms > 0 {
                     Text("of reading on \(plural(r.daysRead, "day", "days"))").font(.app(17)).foregroundStyle(c.secondary)
-                    BarsView(bars: r.months.enumerated().map { i, ms in (monthLetter(i), ms) }, c: c).padding(.horizontal, -WALL).padding(.top, 26)
+                    BarsView(bars: r.months.enumerated().map { i, ms in Bar(monthLetter(i), ms) }, c: c).padding(.horizontal, -WALL).padding(.top, 26)
                 }
                 TileGrid(
                     tiles: [
@@ -52,7 +52,7 @@ struct YearView: View {
                             Button { Router.shared.pushOnce(.finished(b.id)) } label: {
                                 VStack(alignment: .leading, spacing: 6) {
                                     CoverView(book: b, width: 84)
-                                    Text(b.title).font(.app(14)).foregroundStyle(c.text).lineLimit(2).multilineTextAlignment(.leading)
+                                    Text(b.title).font(.app(13)).foregroundStyle(c.text).lineLimit(2).multilineTextAlignment(.leading)
                                 }
                                 .frame(width: 84)
                             }
@@ -80,8 +80,8 @@ struct YearView: View {
 
     private func line(_ label: String, _ value: String, _ c: AppColors) -> some View {
         VStack(alignment: .leading, spacing: 4) {
-            Text(label).font(.app(14)).foregroundStyle(c.secondary)
-            Text(value).font(.app(18, .semibold)).foregroundStyle(c.text)
+            Text(label).font(.app(13)).foregroundStyle(c.secondary)
+            Text(value).font(.app(17, .semibold)).foregroundStyle(c.text)
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .padding(14)

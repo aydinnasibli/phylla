@@ -185,7 +185,7 @@ fun collectionMenu(id: String, name: String, onDelete: () -> Unit = {}) {
 fun showImportProblems(res: ImportResult) {
     if (res.failed.isNotEmpty()) Alerts.alert("Couldn't add some books", "There isn't enough free space on this phone:\n\n${res.failed.joinToString("\n")}")
     // Anything else that went wrong is in the crash log.
-    if (res.other.isNotEmpty()) Alerts.alert("Couldn't add some books", "Something went wrong; the crash log has the details (in the You tab):\n\n${res.other.joinToString("\n")}")
+    if (res.other.isNotEmpty()) Alerts.alert("Couldn't add some books", "Something went wrong; the crash log has the details (in the You tab, under Settings):\n\n${res.other.joinToString("\n")}")
     // Picked from a cloud app or service that wouldn't let this app read them.
     if (res.unreadable.isNotEmpty()) {
         Alerts.alert(

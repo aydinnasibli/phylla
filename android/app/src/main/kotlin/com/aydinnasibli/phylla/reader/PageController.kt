@@ -507,6 +507,13 @@ class PageController(
         }
     }
 
+    /** Scroll mode: the page slides along to `p`, if its text is there. */
+    fun slideTo(p: Position): Boolean {
+        if (!ready || sent == null || book.chunkOf(p.b) !in shown) return false
+        send(ToPage.Go(Target.At(toPage(p))))
+        return true
+    }
+
     /** The book grew (still converting) or finished. */
     private fun bookChanged() {
         send(ToPage.Bounds(book.chunkCount, book.complete))

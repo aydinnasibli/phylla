@@ -18,7 +18,6 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.WindowInsets
-import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.ime
@@ -73,13 +72,13 @@ import com.aydinnasibli.phylla.nav.Route
 import com.aydinnasibli.phylla.nav.Tab
 import com.aydinnasibli.phylla.notes.NotesScreen
 import com.aydinnasibli.phylla.reader.ReaderScreen
+import com.aydinnasibli.phylla.settings.SettingsScreen
 import com.aydinnasibli.phylla.ui.Alerts
 import com.aydinnasibli.phylla.ui.AppColors
 import com.aydinnasibli.phylla.ui.DialogHost
 import com.aydinnasibli.phylla.ui.Haptic
 import com.aydinnasibli.phylla.ui.Icon
 import com.aydinnasibli.phylla.ui.Shelf
-import com.aydinnasibli.phylla.ui.WALL
 import com.aydinnasibli.phylla.ui.appColors
 import com.aydinnasibli.phylla.ui.safeInsets
 import com.aydinnasibli.phylla.ui.tap
@@ -142,6 +141,7 @@ fun App() {
                         is Route.Together -> TogetherScreen(r.id)
                         is Route.PickFriends -> PickFriendsScreen(r)
                         is Route.Year -> YearScreen(r.year)
+                        Route.Settings -> SettingsScreen()
                         is Route.Reader -> ReaderScreen(r)
                     }
                 }
@@ -182,25 +182,25 @@ private fun HomeScreen() {
 @Composable
 private fun TabBar(c: AppColors) {
     Box(Modifier.fillMaxWidth().background(c.card).navigationBarsPadding(), contentAlignment = Alignment.Center) {
-        Row(
-            Modifier.widthIn(max = 508.dp).fillMaxWidth().padding(horizontal = WALL, vertical = 8.dp).semantics { isTraversalGroup = true }.selectableGroup(),
-            horizontalArrangement = Arrangement.SpaceBetween,
-        ) {
+        Row(Modifier.widthIn(max = 460.dp).fillMaxWidth().padding(start = 12.dp, end = 12.dp, top = 8.dp, bottom = 6.dp).semantics { isTraversalGroup = true }.selectableGroup()) {
             for (t in Tab.entries) {
                 if (t == Tab.FRIENDS && !Friends.on) continue
                 val on = t == Nav.tab
-                Row(
+                Column(
                     Modifier
+                        .weight(1f)
                         .tap({ Nav.tab = t }, haptic = if (on) null else Haptic.SELECT, label = t.label, role = Role.Tab)
-                        .semantics { selected = on }
-                        .background(if (on) c.text else Color.Transparent, CircleShape)
-                        .defaultMinSize(52.dp, 48.dp)
-                        .padding(horizontal = if (on) 19.dp else 0.dp),
-                    horizontalArrangement = Arrangement.spacedBy(9.dp, Alignment.CenterHorizontally),
-                    verticalAlignment = Alignment.CenterVertically,
+                        .semantics { selected = on },
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.spacedBy(3.dp),
                 ) {
-                    Icon(t.icon, 23.dp, if (on) c.bg else c.text)
-                    if (on) Text(t.label, color = c.bg, fontSize = 17.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, modifier = Modifier.clearAndSetSemantics {})
+                    Box(Modifier.size(58.dp, 32.dp).background(if (on) c.text else Color.Transparent, CircleShape), contentAlignment = Alignment.Center) {
+                        Icon(t.icon, 22.dp, if (on) c.bg else c.text)
+                    }
+                    Text(
+                        t.label, color = if (on) c.text else c.secondary, fontSize = 13.sp, fontWeight = if (on) FontWeight.Bold else FontWeight.Medium, maxLines = 1,
+                        modifier = Modifier.clearAndSetSemantics {},
+                    )
                 }
             }
         }

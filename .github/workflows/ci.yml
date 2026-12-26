@@ -43,6 +43,8 @@ jobs:
       - name: Core tests
         working-directory: ios/PhyllaCore
         run: swift test
+      - name: ONNX Runtime
+        run: ios/fetch-onnxruntime.sh
       - name: Build the app (simulator, unsigned)
         working-directory: ios
         run: |

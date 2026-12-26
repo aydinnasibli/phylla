@@ -5,7 +5,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -18,7 +18,7 @@ import kotlin.math.roundToInt
 @Composable
 fun ProgressBar(value: Double, color: Color, track: Color, modifier: Modifier = Modifier, height: Dp = 3.dp) {
     val f = ((value * 100).roundToInt().coerceIn(0, 100)) / 100f
-    Box(modifier.fillMaxWidth().height(height).clip(RoundedCornerShape(2.dp)).background(track)) {
-        Box(Modifier.fillMaxHeight().fillMaxWidth(f).background(color))
+    Box(modifier.fillMaxWidth().height(height).clip(CircleShape).background(track)) {
+        Box(Modifier.fillMaxHeight().fillMaxWidth(f).background(color, CircleShape))
     }
 }

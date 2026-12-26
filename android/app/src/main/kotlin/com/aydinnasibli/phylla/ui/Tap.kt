@@ -16,6 +16,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.semantics.Role
@@ -64,6 +65,8 @@ fun Modifier.tap(
             val s = 1f - (1f - feedback.scale) * p
             scaleX = s
             scaleY = s
+            // Dimmed as one picture, a book would lose the ribbon that hangs out of it.
+            if (feedback == Feedback.CARD) compositingStrategy = CompositingStrategy.ModulateAlpha
         }
         .then(if (label != null) Modifier.semantics { contentDescription = label } else Modifier)
     return if (onLongClick != null) {

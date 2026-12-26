@@ -14,9 +14,9 @@ struct FriendsView: View {
         let home = friends.home
         VStack(spacing: 0) {
             ScreenHead(title: "Friends", c: c) {
-                if friends.busy { ProgressView() }
+                if friends.busy { ProgressView().frame(width: 44, height: 44) }
                 if home?.me != nil {
-                    Menu { InviteMenu() } label: { RoundFace(icon: "plus", c: c) }.accessibilityLabel("Add a friend")
+                    Menu { InviteMenu() } label: { MainFace(icon: "person.badge.plus", c: c) }.accessibilityLabel("Invite a friend")
                 }
             }
             ScrollView {
@@ -69,7 +69,7 @@ private struct Intro: View {
     let c: AppColors
 
     var body: some View {
-        Text(title).font(.app(26, .bold)).foregroundStyle(c.text).padding(.top, 4).frame(maxWidth: .infinity, alignment: .leading)
+        Text(title).font(.app(22, .bold)).foregroundStyle(c.text).padding(.top, 4).frame(maxWidth: .infinity, alignment: .leading)
         Text(text).font(.app(17)).lineSpacing(3).foregroundStyle(c.secondary).padding(.top, 8).padding(.bottom, 20).frame(maxWidth: .infinity, alignment: .leading)
     }
 }
@@ -148,7 +148,7 @@ private struct SignIn: View {
         if friends.apple || friends.google {
             HStack(spacing: 12) {
                 c.border.frame(height: 1)
-                Text("or").font(.app(14)).foregroundStyle(c.secondary)
+                Text("or").font(.app(13)).foregroundStyle(c.secondary)
                 c.border.frame(height: 1)
             }
             .padding(.vertical, 16)
@@ -283,25 +283,37 @@ private struct People: View {
     let c: AppColors
     private let friends = Friends.shared
 
+    /// The one with something new first, then the one read last.
+    private var joinedReadings: [Reading] {
+        func rank(_ r: Reading) -> (Int, Double, Double) { (friends.newIn(r.id).isEmpty ? 0 : 1, friends.copyOf(r)?.openedAt ?? 0, r.created ?? 0) }
+        return home.readings.filter(\.joined).map { ($0, rank($0)) }.sorted { $0.1 > $1.1 }.map(\.0)
+    }
+
     var body: some View {
         let asked = home.readings.filter { !$0.joined }
-        let joined = home.readings.filter(\.joined)
-        VStack(alignment: .leading, spacing: 12) {
-            if let trouble = friends.trouble { Text(trouble).font(.app(16)).foregroundStyle(c.secondary) }
-            ForEach(asked) { r in invitation(r) }
-            ForEach(joined) { r in together(r) }
+        let joined = joinedReadings
+        if friends.trouble != nil || !asked.isEmpty {
+            VStack(alignment: .leading, spacing: 12) {
+                if let trouble = friends.trouble { Text(trouble).font(.app(15)).foregroundStyle(c.secondary) }
+                ForEach(asked) { r in invitation(r) }
+            }
+            .padding(.horizontal, WALL).padding(.bottom, 20).readableColumn()
         }
-        .padding(.horizontal, WALL).readableColumn()
+        if let first = joined.first { TogetherShelf(r: first, c: c) }
+        if joined.count > 1 {
+            VStack(spacing: 12) { ForEach(joined.dropFirst()) { r in together(r) } }
+                .padding(.horizontal, WALL).padding(.top, 20).readableColumn()
+        }
         if home.friends.isEmpty {
             VStack(alignment: .leading, spacing: 0) {
-                Text("Nobody here yet").font(.app(26, .bold)).foregroundStyle(c.text)
-                Text("Send a friend an invitation, then pick a book to read together.").font(.app(18)).lineSpacing(3).foregroundStyle(c.secondary).padding(.top, 8)
+                Text("Nobody here yet").font(.app(22, .bold)).foregroundStyle(c.text).accessibilityAddTraits(.isHeader)
+                Text("Send a friend an invitation, then pick a book to read together.").font(.app(17)).lineSpacing(3).foregroundStyle(c.secondary).padding(.top, 8)
                 WideButton(label: "Invite a friend", c: c) { friends.sendInvite() }.padding(.top, 22)
                 TextButton(label: "Enter a code", c: c) { enterInvitation() }.padding(.top, 6)
             }
-            .padding(.horizontal, WALL).padding(.top, 20).readableColumn()
+            .padding(.horizontal, WALL).padding(.top, joined.isEmpty ? 8 : 26).readableColumn()
         }
-        ForEach(home.friends) { f in friend(f) }
+        ForEach(home.friends) { f in friend(f).padding(.top, f.id == home.friends.first?.id && joined.isEmpty ? 0 : 20) }
         Color.clear.frame(height: 0).task(id: home.friends.map(\.id)) { await FriendShelves.shared.look(home.friends.map(\.id)) }
     }
 
@@ -319,51 +331,118 @@ private struct People: View {
     }
 
     private func invitation(_ r: Reading) -> some View {
-        card(r, VStack(alignment: .leading, spacing: 4) {
-            Text(r.title).font(.app(19, .bold)).foregroundStyle(c.text).lineLimit(2)
-            Text("\(friends.nameOf(r.by)) wants to read this with you").font(.app(16)).foregroundStyle(c.secondary)
+        card(r, VStack(alignment: .leading, spacing: 2) {
+            Text(r.title).font(.app(17, .bold)).foregroundStyle(c.text).lineLimit(2)
+            Text("\(friends.nameOf(r.by)) wants to read this with you").font(.app(15)).foregroundStyle(c.secondary)
         }
         .multilineTextAlignment(.leading))
     }
 
     private func together(_ r: Reading) -> some View {
         card(r, VStack(alignment: .leading, spacing: 10) {
-            Text(r.title).font(.app(19, .bold)).foregroundStyle(c.text).lineLimit(1)
-            WhereEveryoneIs(members: r.members.filter(\.joined), c: c)
+            Text(r.title).font(.app(17, .bold)).foregroundStyle(c.text).lineLimit(1)
+            WhereEveryoneIs(r: r, c: c)
         })
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel(
-            "\(r.title), reading together. " + r.members.filter(\.joined).map { "\(friends.nameOf($0.id)) \(percentText($0.percent))" }.joined(separator: ", "))
+        .accessibilityLabel(readingLabel(r))
         .accessibilityAddTraits(.isButton)
     }
 
+    /// Who a friend is and what they read now, and under it their shelf.
     private func friend(_ f: Friend) -> some View {
         let shelf = FriendShelves.shared.shelves[f.id]
         let books = shelf?.sharing == true ? shelf?.books ?? [] : []
+        let now = status(f, shelf)
         return VStack(spacing: 0) {
-            if !books.isEmpty {
-                Shelf(c: c, height: 170) { FriendBooks(books: books, c: c) }.padding(.top, 30)
-            }
             Button { Router.shared.pushOnce(.friend(f.id)) } label: {
                 HStack(spacing: 12) {
-                    Initial(id: f.id, name: f.name, size: 36)
-                    Text(f.name).font(.app(20, .bold)).foregroundStyle(c.text)
-                    Spacer(minLength: 8)
-                    Text(status(f, shelf)).font(.app(16)).foregroundStyle(c.secondary).multilineTextAlignment(.trailing)
+                    Initial(id: f.id, name: f.name, size: 40)
+                    VStack(alignment: .leading, spacing: 1) {
+                        Text(f.name).font(.app(20, .bold)).foregroundStyle(c.text).lineLimit(1)
+                        if !now.isEmpty { Text(now).font(.app(15)).foregroundStyle(c.secondary).lineLimit(2).multilineTextAlignment(.leading) }
+                    }
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    Image(systemName: "chevron.right").font(.system(size: 15, weight: .semibold)).foregroundStyle(c.text)
                 }
-                .lineLimit(2)
-                .padding(.horizontal, WALL).frame(minHeight: 60)
+                .padding(.horizontal, WALL).padding(.vertical, 6).frame(minHeight: 60)
                 .contentShape(Rectangle())
             }
             .buttonStyle(CardPress())
-            .padding(.top, books.isEmpty ? 10 : 0)
+            .accessibilityElement(children: .combine)
+            if !books.isEmpty { Shelf(c: c, height: 170) { FriendBooks(books: books, c: c) } }
         }
     }
 
     private func status(_ f: Friend, _ shelf: FriendShelf?) -> String {
-        if let b = f.now { return b.percent >= 0.01 ? "\(percentText(b.percent)) through \(b.title)" : "Started \(b.title)" }
+        if let b = f.now { return b.percent >= 0.01 ? "Reading \(b.title), \(percentText(b.percent))" : "Started \(b.title)" }
         if let shelf { return shelf.sharing ? (shelf.books.isEmpty ? "Nothing on the shelf yet" : "") : "Doesn’t share a shelf" }
         return ""
+    }
+}
+
+@MainActor private func readingLabel(_ r: Reading) -> String {
+    "\(r.title), reading together. " + r.members.filter(\.joined).map { "\(Friends.shared.nameOf($0.id)) \(percentText($0.percent))" }.joined(separator: ", ")
+}
+
+/// The book read together: on its shelf, and under it where everyone is and the last thing said.
+private struct TogetherShelf: View {
+    let r: Reading
+    let c: AppColors
+    private let friends = Friends.shared
+
+    var body: some View {
+        let news = friends.newIn(r.id).count
+        let newText = news > 0 ? plural(news, "new comment", "new comments") : nil
+        let alone = !r.members.contains { $0.id != friends.meId }
+        let latest = friends.commentsIn(r.id).last { $0.kind != .reaction }
+        let said = latest.map { "\(friends.nameOf($0.by)): \($0.body)" }
+        Button { Router.shared.pushOnce(.together(r.id)) } label: {
+            VStack(spacing: 0) {
+                HStack(alignment: .bottom, spacing: 18) {
+                    ReadingCover(r: r, width: 104)
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text(r.title).font(.app(22, .bold)).foregroundStyle(c.text).lineLimit(3)
+                        Text(alone ? "Nobody has joined yet" : "With \(withWhom(r))").font(.app(15)).foregroundStyle(c.secondary).lineLimit(2)
+                        if let newText { Text(newText).font(.app(15, .semibold)).foregroundStyle(c.accent).padding(.top, 6) }
+                    }
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .padding(.bottom, 14)
+                }
+                .padding(.horizontal, WALL).padding(.top, 4)
+                Board(c: c)
+                VStack(alignment: .leading, spacing: 16) {
+                    WhereEveryoneIs(r: r, c: c)
+                    if let latest {
+                        Rule(c: c)
+                        HStack(alignment: .top, spacing: 12) {
+                            Initial(id: latest.by, name: r.members.first { $0.id == latest.by }?.name ?? friends.nameOf(latest.by), size: 32)
+                            VStack(alignment: .leading, spacing: 3) {
+                                Text(latest.body).font(.app(17, .semibold)).foregroundStyle(c.text).lineLimit(3)
+                                if let quote = quote(latest) { Text("“\(quote)”").font(.quote(15)).lineSpacing(3).foregroundStyle(c.secondary).lineLimit(2) }
+                            }
+                        }
+                        .frame(maxWidth: COLUMN_WIDTH, alignment: .leading)
+                    }
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .padding(.horizontal, WALL).padding(.vertical, 18)
+                .background(c.card, ignoresSafeAreaEdges: .horizontal)
+            }
+            .multilineTextAlignment(.leading)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(CardPress())
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel([readingLabel(r), newText, said].compactMap { $0 }.joined(separator: ". "))
+        .accessibilityAddTraits(.isButton)
+    }
+
+    /// The words a comment is about: one's own highlight's are on this phone, a friend's came with it.
+    private func quote(_ said: PhyllaCore.Comment) -> String? {
+        if said.owner == friends.meId {
+            return friends.copyOf(r).flatMap { AppModel.shared.annotations($0.id).highlights.first { $0.id == said.ref }?.text }
+        }
+        return friends.passagesOf(r.id).first { $0.by == said.owner && $0.ref == said.ref && !$0.locked }?.quote
     }
 }
 
@@ -409,26 +488,74 @@ struct ReadingCover: View {
     }
 }
 
-/// The book as a line, and everyone on it.
+/// The book as a line, everyone on it, and their names under them.
 struct WhereEveryoneIs: View {
-    let members: [Member]
+    let r: Reading
     let c: AppColors
-    private static let PIN: CGFloat = 26
+    private static let PIN: CGFloat = 28
 
     var body: some View {
-        GeometryReader { g in
-            ZStack(alignment: .leading) {
-                Capsule().fill(c.board).frame(height: 8)
-                // Whoever is furthest is drawn last, over the others.
-                ForEach(members.sorted { $0.percent < $1.percent }) { m in
-                    Initial(id: m.id, name: m.name, size: Self.PIN)
-                        .overlay(Circle().stroke(c.card, lineWidth: 3))
-                        .offset(x: (g.size.width - Self.PIN) * min(1, max(0, m.percent)))
+        // Whoever is furthest is drawn last, over the others.
+        let members = r.members.filter(\.joined).sorted { $0.percent < $1.percent }
+        VStack(spacing: 5) {
+            GeometryReader { g in
+                ZStack(alignment: .leading) {
+                    Capsule().fill(c.border).frame(height: 8)
+                    ForEach(members) { m in
+                        Initial(id: m.id, name: m.name, size: Self.PIN)
+                            .overlay(Circle().stroke(c.card, lineWidth: 2))
+                            .offset(x: (g.size.width - Self.PIN) * min(1, max(0, m.percent)))
+                    }
+                }
+                .frame(maxHeight: .infinity)
+            }
+            .frame(height: 32)
+            PinNames(along: members.map { min(1, max(0, $0.percent)) }, pin: Self.PIN) {
+                ForEach(members) { m in
+                    Text("\(Friends.shared.nameOf(m.id)) \(percentText(m.percent))").font(.app(13)).foregroundStyle(c.secondary).lineLimit(1)
                 }
             }
-            .frame(maxHeight: .infinity)
         }
-        .frame(height: 30)
+    }
+}
+
+/// Names under their pins; too many for one line go one after another, on as many as it takes.
+nonisolated private struct PinNames: Layout {
+    let along: [Double]
+    let pin: CGFloat
+    private static let GAP: CGFloat = 10
+
+    private func spots(_ sizes: [CGSize], _ room: CGFloat) -> [CGPoint] {
+        let pins = along.map { Double((room - pin) * $0 + pin / 2) }
+        if let at = labelPlaces(pins: pins, widths: sizes.map { Double($0.width) }, room: Double(room), gap: Double(Self.GAP)) {
+            return at.map { CGPoint(x: $0, y: 0) }
+        }
+        let line = sizes.map(\.height).max() ?? 0
+        var x: CGFloat = 0, y: CGFloat = 0
+        return sizes.map { s in
+            if x > 0, x + s.width > room {
+                x = 0
+                y += line
+            }
+            defer { x += s.width + Self.GAP }
+            return CGPoint(x: x, y: y)
+        }
+    }
+
+    private func measured(_ names: Subviews, _ room: CGFloat) -> [CGSize] { names.map { $0.sizeThatFits(ProposedViewSize(width: room, height: nil)) } }
+
+    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
+        let room = proposal.replacingUnspecifiedDimensions(by: CGSize(width: 300, height: 0)).width
+        let sizes = measured(subviews, room)
+        let last = spots(sizes, room).last?.y ?? 0
+        return CGSize(width: room, height: last + (sizes.map(\.height).max() ?? 0))
+    }
+
+    func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
+        let sizes = measured(subviews, bounds.width)
+        for ((name, spot), size) in zip(zip(subviews, spots(sizes, bounds.width)), sizes) {
+            name.place(at: CGPoint(x: bounds.minX + spot.x, y: bounds.minY + spot.y), proposal: ProposedViewSize(size))
+        }
     }
 }
 

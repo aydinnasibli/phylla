@@ -60,7 +60,7 @@ struct ActionLine: View {
         Button(action: action) {
             CardRow {
                 Image(systemName: icon).font(.system(size: 18)).frame(width: 24)
-                Text(text).font(.app(18, .semibold))
+                Text(text).font(.app(17, .semibold))
             }
             .foregroundStyle(c.text)
         }
@@ -143,9 +143,9 @@ struct MemberRow: View {
             Initial(id: m.id, name: m.name)
             VStack(alignment: .leading, spacing: 8) {
                 HStack {
-                    Text(m.id == Friends.shared.meId ? "You" : m.name).font(.app(18, .semibold)).foregroundStyle(c.text).lineLimit(1)
+                    Text(m.id == Friends.shared.meId ? "You" : m.name).font(.app(17, .semibold)).foregroundStyle(c.text).lineLimit(1)
                     Spacer(minLength: 8)
-                    Text(!m.joined ? "Invited" : m.percent >= 1 ? "Finished" : percentText(m.percent)).font(.app(16)).foregroundStyle(c.secondary)
+                    Text(!m.joined ? "Invited" : m.percent >= 1 ? "Finished" : percentText(m.percent)).font(.app(15)).foregroundStyle(c.secondary)
                 }
                 if m.joined { ProgressLine(value: m.percent, color: c.text, track: c.border, height: 4) }
             }
@@ -175,7 +175,7 @@ struct SwitchRow: View {
     var body: some View {
         Toggle(isOn: $on) {
             VStack(alignment: .leading, spacing: 2) {
-                Text(title).font(.app(18, .semibold)).foregroundStyle(c.text)
+                Text(title).font(.app(17, .semibold)).foregroundStyle(c.text)
                 Text(text).font(.app(15)).foregroundStyle(c.secondary)
             }
         }
@@ -212,7 +212,7 @@ struct NoteLine: View {
                 Spacer(minLength: 8)
                 Text(friends.isWaiting(n.id) ? "Not sent yet" : percentText(n.at)).font(.app(15)).foregroundStyle(c.secondary)
             }
-            if n.kind == .note { Text(n.body ?? "").font(.app(19, .semibold)).foregroundStyle(c.text) }
+            if n.kind == .note { Text(n.body ?? "").font(.app(17, .semibold)).foregroundStyle(c.text) }
             Text("“\(n.quote ?? "")”").font(.quote(15)).foregroundStyle(c.secondary).lineLimit(3)
         }
         .multilineTextAlignment(.leading)
@@ -263,7 +263,7 @@ struct LockedLine: View {
 
     var body: some View {
         Label(count == 1 ? "1 more, at \(percentText(at))" : "\(count) more further on, the next at \(percentText(at))", systemImage: "lock")
-            .font(.app(16)).foregroundStyle(c.secondary).padding(.horizontal, 4).padding(.vertical, 12)
+            .font(.app(15)).foregroundStyle(c.secondary).padding(.horizontal, 4).padding(.vertical, 12)
     }
 }
 

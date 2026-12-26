@@ -29,7 +29,7 @@ private func date(_ ms: Double) -> String { ms > 0 ? formatLongDate(ms) : "—" 
 /// A book cover out on its shelf, between the ones it stands with.
 struct BookScene: View {
     let book: BookEntry
-    var width: CGFloat = 184
+    var width: CGFloat = 150
     let c: AppColors
 
     var body: some View {
@@ -38,19 +38,12 @@ struct BookScene: View {
         let at = all.firstIndex { $0.id == book.id } ?? 0
         let before = all[..<at].suffix(4), after = all.dropFirst(at + 1).prefix(4)
         VStack(spacing: 0) {
-            HStack(alignment: .bottom, spacing: 16) {
+            HStack(alignment: .bottom, spacing: 14) {
                 side(Array(before), .bottomTrailing)
-                Group {
-                    if let p = book.percent, p > 0, !isFinished(book) {
-                        CoverView(book: book, width: width).ribbon(p, c, first: true)
-                    } else {
-                        CoverView(book: book, width: width)
-                    }
-                }
+                CoverView(book: book, width: width)
                 side(Array(after), .bottomLeading)
             }
             .frame(height: width * 1.5)
-            .zIndex(1)
             Board(c: c)
         }
         .accessibilityHidden(true)
@@ -125,10 +118,10 @@ struct BookDetailsView: View {
     private func content(_ book: BookEntry, _ c: AppColors) -> some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 0) {
-                BookScene(book: book, c: c).padding(.top, 8).background(c.bg).zIndex(1)
+                BookScene(book: book, c: c).padding(.top, 8).background(c.bg)
                 sheet(book, c)
                     .readableColumn()
-                    .padding(.horizontal, WALL).padding(.top, 30).padding(.bottom, 40)
+                    .padding(.horizontal, WALL).padding(.top, 22).padding(.bottom, 40)
                     .background(c.card)
             }
         }
@@ -136,20 +129,42 @@ struct BookDetailsView: View {
         .background { VStack(spacing: 0) { c.bg; c.card }.ignoresSafeArea() }
     }
 
-    /// A row that opens them; nil: there are none.
+    /// A row that opens something, and the line under it.
     @ViewBuilder
-    private func kept(_ icon: String, _ label: String, _ value: String, _ opens: KeptFilter?, _ c: AppColors) -> some View {
-        if let opens {
-            Button { Router.shared.pushOnce(.notes(id, opens)) } label: { RuleRow(icon: icon, label: label, value: value, more: true, c: c) }.buttonStyle(CardPress())
-        } else {
-            RuleRow(icon: icon, label: label, value: value, c: c)
+    private func opens(_ icon: String, _ label: String, _ value: String, _ route: Route, _ c: AppColors) -> some View {
+        Button { Router.shared.pushOnce(route) } label: { RuleRow(icon: icon, label: label, value: value, more: true, c: c) }.buttonStyle(CardPress())
+        Rule(c: c)
+    }
+
+    /// How far it's been read and what's left, or how long it is.
+    @ViewBuilder
+    private func progress(_ book: BookEntry, _ leftMin: Double?, _ c: AppColors) -> some View {
+        let timeMs = model.bookTimeMs(id)
+        let read = timeMs >= 30_000 ? formatMinutes(timeMs / 60_000) : nil
+        let percent = book.percent ?? 0
+        let finished = isFinished(book)
+        Group {
+            if percent > 0, !finished {
+                // A book just begun is not at 0%.
+                let shown = max(percent, 0.01)
+                VStack(spacing: 8) {
+                    ProgressLine(value: shown, color: c.text, track: c.border, height: 8).accessibilityHidden(true)
+                    HStack(alignment: .firstTextBaseline, spacing: 12) {
+                        Text("\(Int(jsRound(shown * 100)))% read" + (read.map { ", \($0) so far" } ?? "")).frame(maxWidth: .infinity, alignment: .leading)
+                        if let leftMin { Text("\(formatMinutes(leftMin)) left") }
+                    }
+                }
+                .padding(.top, 18)
+            } else if let length = finished ? read.map({ "Read in \($0)" }) : leftMin.map({ "About \(formatMinutes($0)) to read" }) {
+                Text(length).padding(.top, 10)
+            }
         }
+        .font(.app(15)).foregroundStyle(c.secondary)
     }
 
     @ViewBuilder
     private func sheet(_ book: BookEntry, _ c: AppColors) -> some View {
         let ann = model.annotations(id)
-        let timeMs = model.bookTimeMs(id)
         let percent = book.percent ?? 0
         let finished = isFinished(book)
         let leftMin = manifest.flatMap { m in finished ? nil : Double(m.totalChars) * (1 - percent) / model.library.stats.readingSpeed(id).cpm }
@@ -158,45 +173,27 @@ struct BookDetailsView: View {
         let together = friends.on ? friends.readingsOf(id).first : nil
 
         VStack(alignment: .leading, spacing: 0) {
-            Text(book.title).font(.app(34, .bold)).foregroundStyle(c.text).accessibilityAddTraits(.isHeader)
-            if !book.author.isEmpty { Text(book.author).font(.app(18)).foregroundStyle(c.secondary).padding(.top, 4) }
-            HStack(spacing: 10) {
-                WideButton(label: percent > 0 && !finished ? "Continue" : finished ? "Read again" : "Read", c: c) { Router.shared.openReader(id) }
-                if friends.on {
-                    Button { readWithFriends(book) } label: { RoundFace(icon: "person.2.fill", c: c, size: 54) }
-                        .buttonStyle(CardPress())
-                        .accessibilityLabel(together.map { "Reading with \(withWhom($0))" } ?? "Read with a friend")
-                }
-            }
-            .padding(.top, 20).padding(.bottom, 14)
+            Text(book.title).font(.app(30, .bold)).foregroundStyle(c.text).accessibilityAddTraits(.isHeader)
+            if !book.author.isEmpty { Text(book.author).font(.app(17)).foregroundStyle(c.secondary).padding(.top, 2) }
+            progress(book, leftMin, c)
+            WideButton(label: finished ? "Read again" : percent > 0 ? "Continue" : "Read", c: c) { Router.shared.openReader(id) }
+                .padding(.top, 18).padding(.bottom, 10)
+            // Only rows that open something.
             if let together {
                 let ahead = friends.notesOf(together.id).filter(\.locked).count
                 let news = friends.newIn(together.id).count
-                Button { Router.shared.pushOnce(.together(together.id)) } label: {
-                    RuleRow(icon: "person.2", label: "With \(withWhom(together))", value: news > 0 ? plural(news, "new comment", "new comments") : ahead > 0 ? "\(plural(ahead, "note", "notes")) ahead" : "", more: true, c: c)
-                }
-                .buttonStyle(CardPress())
+                opens(
+                    "person.2", "Reading with \(withWhom(together))",
+                    news > 0 ? plural(news, "new comment", "new comments") : ahead > 0 ? "\(plural(ahead, "note", "notes")) ahead" : "", .together(together.id), c)
+            } else if friends.on {
+                Button { readWithFriends(book) } label: { RuleRow(icon: "person.2", label: "Read with a friend", more: true, c: c) }.buttonStyle(CardPress())
                 Rule(c: c)
             }
-            if finished {
-                Button { Router.shared.pushOnce(.finished(id)) } label: {
-                    RuleRow(icon: "checkmark.circle", label: "Look back", value: book.finishedAt.map(date) ?? "Finished", more: true, c: c)
-                }
-                .buttonStyle(CardPress())
-                Rule(c: c)
+            if finished { opens("checkmark.circle", "Look back", book.finishedAt.map(date) ?? "Finished", .finished(id), c) }
+            if !ann.highlights.isEmpty {
+                opens("pencil", "Highlights", notes > 0 ? "\(ann.highlights.count), \(notes) with notes" : "\(ann.highlights.count)", .notes(id, .all), c)
             }
-            if let leftMin {
-                RuleRow(icon: "book", label: "Time left", value: formatMinutes(leftMin), c: c)
-                Rule(c: c)
-            }
-            RuleRow(icon: "clock", label: "Time read", value: timeMs >= 30_000 ? formatMinutes(timeMs / 60_000) : "None yet", c: c)
-            Rule(c: c)
-            kept("pencil", "Highlights", notes > 0 ? "\(ann.highlights.count), \(plural(notes, "note", "notes"))" : "\(ann.highlights.count)", ann.highlights.isEmpty ? nil : .all, c)
-            Rule(c: c)
-            kept("bookmark", "Bookmarks", "\(ann.bookmarks.count)", ann.bookmarks.isEmpty ? nil : .bookmarks, c)
-            Rule(c: c)
-            RuleRow(icon: "calendar", label: "Last opened", value: date(book.openedAt), c: c)
-            Rule(c: c)
+            if !ann.bookmarks.isEmpty { opens("bookmark", "Bookmarks", "\(ann.bookmarks.count)", .notes(id, .bookmarks), c) }
             Button { withAnimation(still ? nil : .easeOut(duration: 0.18)) { about.toggle() } } label: {
                 HStack(spacing: 10) {
                     RuleRow(icon: "list.bullet", label: "About this file", value: FORMAT_NAMES[book.format?.rawValue ?? ""] ?? "", c: c)
@@ -206,11 +203,6 @@ struct BookDetailsView: View {
             .buttonStyle(CardPress())
             .accessibilityHint(about ? "Hides the details" : "Shows the details")
             if about || book.status != .ready { file(book, c).padding(.leading, 40).padding(.bottom, 8) }
-            Rule(c: c)
-            Button { LibraryActions.confirmRemove(book) } label: {
-                RuleRow(icon: "trash", label: "Remove from library", ink: c.danger, c: c)
-            }
-            .buttonStyle(CardPress())
         }
     }
 
@@ -226,6 +218,7 @@ struct BookDetailsView: View {
             InfoRow(label: "Size", value: formatBytes(Int(book.size)), c: c)
             InfoRow(label: "File name", value: book.fileName, c: c)
             InfoRow(label: "Added", value: date(book.addedAt), c: c)
+            InfoRow(label: "Last opened", value: date(book.openedAt), c: c)
             if !shelves.isEmpty { InfoRow(label: "Shelves", value: shelves.joined(separator: ", "), c: c) }
             Menu {
                 Picker(

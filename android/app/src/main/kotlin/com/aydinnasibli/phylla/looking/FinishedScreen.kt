@@ -64,8 +64,8 @@ fun FinishedScreen(id: String) {
             item(key = "book") { BookScene(book, c) }
             item(key = "top") {
                 Column(Modifier.fillMaxWidth().padding(start = column.left, end = column.right)) {
-                    Text(book.title, color = c.text, fontSize = 34.sp, lineHeight = 40.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(top = 24.dp).semantics { heading() })
-                    if (book.author.isNotEmpty()) Text(book.author, color = c.secondary, fontSize = 18.sp, modifier = Modifier.padding(top = 4.dp))
+                    Text(book.title, color = c.text, fontSize = 30.sp, lineHeight = 36.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(top = 24.dp).semantics { heading() })
+                    if (book.author.isNotEmpty()) Text(book.author, color = c.secondary, fontSize = 17.sp, modifier = Modifier.padding(top = 4.dp))
                     book.finishedAt?.let { Text("Finished on ${formatLongDate(it)}", color = c.secondary, fontSize = 17.sp, modifier = Modifier.padding(top = 10.dp)) }
                     Tiles(
                         listOf(

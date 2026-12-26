@@ -267,6 +267,7 @@ private fun Reader(session: ReaderSession, settings: ReaderSettings) {
     if (ctl != null) DisposableEffect(ctl) { onDispose { ctl.close() } }
     val pageInfo: PageInfo? = ctl?.pageInfo
     place.pageInfo = { ctl?.pageInfo }
+    listener.onSlide = { ctl?.slideTo(it) == true }
 
     // ---- auto reading ----
     val auto = session.auto
@@ -275,7 +276,8 @@ private fun Reader(session: ReaderSession, settings: ReaderSettings) {
     place.autoRunning = { auto.running == true || listener.playing == true }
     val pos = place.pos
     LaunchedEffect(pos) { listener.pageMoved() }
-    val end = place.end
+    // (Scroll mode has no pages: there it only tells the voice what's in view.)
+    val end = if (settings.mode == ReadMode.PAGE) place.end else null
     val covered = chrome || sheet != null || together || thread != null || card != null || note != null || sel != null || highlighting
 
     // Turning past the last page: the book is read; say so (instead of nothing happening).

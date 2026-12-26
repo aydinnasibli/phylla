@@ -43,20 +43,19 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.compose.ui.zIndex
 import com.aydinnasibli.phylla.PhyllaApp
 import com.aydinnasibli.phylla.cards.WideButton
 import com.aydinnasibli.phylla.core.engine.Manifest
 import com.aydinnasibli.phylla.core.library.BookEntry
 import com.aydinnasibli.phylla.core.library.BookStatus
 import com.aydinnasibli.phylla.core.library.KeptFilter
+import com.aydinnasibli.phylla.core.library.hasNote
 import com.aydinnasibli.phylla.core.library.isFinished
 import com.aydinnasibli.phylla.core.library.sortBooks
 import com.aydinnasibli.phylla.core.library.spineHeight
 import com.aydinnasibli.phylla.core.reader.formatBytes
 import com.aydinnasibli.phylla.core.reader.formatLongDate
 import com.aydinnasibli.phylla.core.reader.formatMinutes
-import com.aydinnasibli.phylla.core.library.hasNote
 import com.aydinnasibli.phylla.core.reader.pickLanguage
 import com.aydinnasibli.phylla.core.reader.plural
 import com.aydinnasibli.phylla.friends.Friends
@@ -65,7 +64,6 @@ import com.aydinnasibli.phylla.friends.withWhom
 import com.aydinnasibli.phylla.library.Cover
 import com.aydinnasibli.phylla.library.ShelfFacts
 import com.aydinnasibli.phylla.library.bookMenu
-import com.aydinnasibli.phylla.library.confirmRemoveBook
 import com.aydinnasibli.phylla.library.inBackground
 import com.aydinnasibli.phylla.nav.Nav
 import com.aydinnasibli.phylla.nav.Route
@@ -75,9 +73,8 @@ import com.aydinnasibli.phylla.ui.Board
 import com.aydinnasibli.phylla.ui.Dialogs
 import com.aydinnasibli.phylla.ui.HeaderButton
 import com.aydinnasibli.phylla.ui.Icon
+import com.aydinnasibli.phylla.ui.ProgressBar
 import com.aydinnasibli.phylla.ui.PromptOptions
-import com.aydinnasibli.phylla.ui.Ribbon
-import com.aydinnasibli.phylla.ui.RoundButton
 import com.aydinnasibli.phylla.ui.Rule
 import com.aydinnasibli.phylla.ui.RuleRow
 import com.aydinnasibli.phylla.ui.ScreenBar
@@ -88,6 +85,7 @@ import com.aydinnasibli.phylla.ui.columnPadding
 import com.aydinnasibli.phylla.ui.rememberStore
 import com.aydinnasibli.phylla.ui.tap
 import kotlin.math.min
+import kotlin.math.roundToInt
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
@@ -124,20 +122,16 @@ private fun languageName(code: String) = LANGUAGES.firstOrNull { it.first == cod
 
 /** A book cover out on its shelf, between the ones it stands with. */
 @Composable
-fun BookScene(book: BookEntry, c: AppColors, width: Dp = 184.dp) {
+fun BookScene(book: BookEntry, c: AppColors, width: Dp = 150.dp) {
     val lib = PhyllaApp.get().lib
     val books = rememberStore(lib.library) { lib.books() }
     val shelves = rememberStore(lib.collections) { lib.collections.get() }
     val all = remember(books, shelves.sort) { sortBooks(books, shelves.sort) }
     val at = maxOf(0, all.indexOfFirst { it.id == book.id })
-    val percent = book.percent ?: 0.0
     Column(Modifier.fillMaxWidth().clearAndSetSemantics {}) {
-        Row(Modifier.zIndex(1f).fillMaxWidth().height(width * 1.5f), horizontalArrangement = Arrangement.spacedBy(16.dp), verticalAlignment = Alignment.Bottom) {
+        Row(Modifier.fillMaxWidth().height(width * 1.5f), horizontalArrangement = Arrangement.spacedBy(14.dp), verticalAlignment = Alignment.Bottom) {
             Beside(all.take(at).takeLast(4), Alignment.BottomEnd, Modifier.weight(1f))
-            Box {
-                Cover(book, width)
-                if (percent > 0 && !isFinished(book)) Ribbon(percent, c, first = true)
-            }
+            Cover(book, width)
             Beside(all.drop(at + 1).take(4), Alignment.BottomStart, Modifier.weight(1f))
         }
         Board(c)
@@ -180,10 +174,10 @@ fun BookScreen(id: String) {
         BoxWithConstraints(Modifier.fillMaxSize()) {
             val screen = maxHeight
             Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
-                Box(Modifier.zIndex(1f).padding(top = 8.dp)) { BookScene(book, c) }
+                Box(Modifier.padding(top = 8.dp)) { BookScene(book, c) }
                 Column(
-                    Modifier.fillMaxWidth().heightIn(min = screen - 302.dp).background(c.card)
-                        .padding(start = column.left, end = column.right, top = 30.dp, bottom = bottom + 40.dp),
+                    Modifier.fillMaxWidth().heightIn(min = screen - 248.dp).background(c.card)
+                        .padding(start = column.left, end = column.right, top = 22.dp, bottom = bottom + 40.dp),
                 ) { About(book, manifest, c) }
             }
         }
@@ -221,38 +215,47 @@ private fun About(book: BookEntry, manifest: Manifest?, c: AppColors) {
     val notes = ann.highlights.count { hasNote(it) }
     val together = if (Friends.on) Friends.readingsOf(id).firstOrNull() else null
 
-    Text(book.title, color = c.text, fontSize = 34.sp, lineHeight = 40.sp, fontWeight = FontWeight.Bold, modifier = Modifier.semantics { heading() })
-    if (book.author.isNotEmpty()) Text(book.author, color = c.secondary, fontSize = 18.sp, modifier = Modifier.padding(top = 4.dp))
-    Row(Modifier.padding(top = 20.dp, bottom = 14.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-        WideButton(if (percent > 0 && !finished) "Continue" else if (finished) "Read again" else "Read", c, Modifier.weight(1f)) { Nav.pushOnce(Route.Reader(id)) }
-        if (Friends.on) RoundButton("people", if (together != null) "Reading with ${withWhom(together)}" else "Read with a friend", c, 54.dp) { readWithFriends(book) }
+    Text(book.title, color = c.text, fontSize = 30.sp, lineHeight = 36.sp, fontWeight = FontWeight.Bold, modifier = Modifier.semantics { heading() })
+    if (book.author.isNotEmpty()) Text(book.author, color = c.secondary, fontSize = 17.sp, modifier = Modifier.padding(top = 2.dp))
+    val read = if (timeMs >= 30_000) formatMinutes(timeMs / 60_000) else null
+    if (percent > 0 && !finished) {
+        // A book just begun is not at 0%.
+        val shown = maxOf(percent, 0.01)
+        ProgressBar(shown, c.text, c.border, Modifier.padding(top = 18.dp).clearAndSetSemantics {}, height = 8.dp)
+        Row(Modifier.padding(top = 8.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            Text("${(shown * 100).roundToInt()}% read" + if (read != null) ", $read so far" else "", color = c.secondary, fontSize = 15.sp, modifier = Modifier.weight(1f))
+            if (leftMin != null) Text("${formatMinutes(leftMin)} left", color = c.secondary, fontSize = 15.sp)
+        }
+    } else {
+        val length = if (finished) read?.let { "Read in $it" } else leftMin?.let { "About ${formatMinutes(it)} to read" }
+        if (length != null) Text(length, color = c.secondary, fontSize = 15.sp, modifier = Modifier.padding(top = 10.dp))
     }
+    WideButton(if (finished) "Read again" else if (percent > 0) "Continue" else "Read", c, Modifier.padding(top = 18.dp, bottom = 10.dp)) { Nav.pushOnce(Route.Reader(id)) }
+
+    // Only rows that open something.
     if (together != null) {
         val ahead = Friends.notesOf(together.id).count { it.locked }
         val news = Friends.newIn(together.id).size
-        RuleRow("people-outline", "With ${withWhom(together)}", c, if (news > 0) plural(news, "new comment", "new comments") else if (ahead > 0) "${plural(ahead, "note", "notes")} ahead" else "", onClick = { Nav.pushOnce(Route.Together(together.id)) })
+        RuleRow("people-outline", "Reading with ${withWhom(together)}", c, if (news > 0) plural(news, "new comment", "new comments") else if (ahead > 0) "${plural(ahead, "note", "notes")} ahead" else "", onClick = { Nav.pushOnce(Route.Together(together.id)) })
+        Rule(c)
+    } else if (Friends.on) {
+        RuleRow("people-outline", "Read with a friend", c, onClick = { readWithFriends(book) })
         Rule(c)
     }
     if (finished) {
         RuleRow("checkmark-circle-outline", "Look back", c, book.finishedAt?.let(::date) ?: "Finished", onClick = { Nav.pushOnce(Route.Finished(id)) })
         Rule(c)
     }
-    if (leftMin != null) {
-        RuleRow("book-outline", "Time left", c, formatMinutes(leftMin))
+    if (ann.highlights.isNotEmpty()) {
+        RuleRow("pencil-outline", "Highlights", c, if (notes > 0) "${ann.highlights.size}, $notes with notes" else "${ann.highlights.size}", onClick = { Nav.pushOnce(Route.Notes(id, KeptFilter.ALL)) })
         Rule(c)
     }
-    RuleRow("time-outline", "Time read", c, if (timeMs >= 30_000) formatMinutes(timeMs / 60_000) else "None yet")
-    Rule(c)
-    RuleRow("pencil-outline", "Highlights", c, if (notes > 0) "${ann.highlights.size}, ${plural(notes, "note", "notes")}" else "${ann.highlights.size}", onClick = if (ann.highlights.isEmpty()) null else ({ Nav.pushOnce(Route.Notes(id, KeptFilter.ALL)) }))
-    Rule(c)
-    RuleRow("bookmark-outline", "Bookmarks", c, "${ann.bookmarks.size}", onClick = if (ann.bookmarks.isEmpty()) null else ({ Nav.pushOnce(Route.Notes(id, KeptFilter.BOOKMARKS)) }))
-    Rule(c)
-    RuleRow("calendar-outline", "Last opened", c, date(book.openedAt))
-    Rule(c)
+    if (ann.bookmarks.isNotEmpty()) {
+        RuleRow("bookmark-outline", "Bookmarks", c, "${ann.bookmarks.size}", onClick = { Nav.pushOnce(Route.Notes(id, KeptFilter.BOOKMARKS)) })
+        Rule(c)
+    }
     RuleRow("list-outline", "About this file", c, FORMAT_NAMES[book.format?.code ?: ""] ?: "", onClick = { about = !about }, more = if (about) "chevron-up" else "chevron-down")
     if (about || book.status != BookStatus.READY) Column(Modifier.padding(start = 38.dp, bottom = 8.dp)) { FileRows(book, manifest?.lang, c) }
-    Rule(c)
-    RuleRow("trash-outline", "Remove from library", c, ink = c.danger, onClick = { confirmRemoveBook(book) }, more = null)
 }
 
 /** `detected`: the language the app found (the book's own, or guessed from its text). */
@@ -273,6 +276,7 @@ private fun FileRows(book: BookEntry, detected: String?, c: AppColors) {
     InfoRow("Size", formatBytes(book.size), c)
     InfoRow("File name", book.fileName, c)
     InfoRow("Added", date(book.addedAt), c)
+    InfoRow("Last opened", date(book.openedAt), c)
     if (shelves.isNotEmpty()) InfoRow("Shelves", shelves.joinToString(", "), c)
     Row(Modifier.fillMaxWidth().tap(pickLanguage, label = "Book language, $language").heightIn(min = 44.dp), verticalAlignment = Alignment.CenterVertically) {
         Text("Language", color = c.secondary, fontSize = 17.sp)
